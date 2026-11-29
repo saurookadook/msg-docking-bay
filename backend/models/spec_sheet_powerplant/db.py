@@ -6,7 +6,7 @@ from sqlalchemy import ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column
 
 from db.base_db import JunctionBaseDB
-from models.mixins.checks import not_empty, ordered_range, positive
+from models.mixins.checks import not_empty, ordered_range, positive_unless_range
 from models.mixins.db import CreatedAtDB
 
 
@@ -25,7 +25,10 @@ class SpecSheetPowerplantDB(JunctionBaseDB, CreatedAtDB):
     """RESTRICT: a powerplant a sheet still lists cannot be deleted."""
     quantity_max: Mapped[int | None]
     quantity_min: Mapped[int | None]
-    """The count before the item in the infobox; a range sets both."""
+    """The count before the item in the infobox; a range sets both.
+
+    Zero only starts a range: ``0-2`` is "up to two".
+    """
     spec_sheet_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("spec_sheets.id", ondelete="CASCADE"),
         primary_key=True,
@@ -36,5 +39,5 @@ class SpecSheetPowerplantDB(JunctionBaseDB, CreatedAtDB):
     __table_args__ = (
         not_empty("note"),
         *ordered_range("quantity_min", "quantity_max", name="quantities"),
-        positive("quantity_min"),
+        positive_unless_range("quantity_min", "quantity_max"),
     )

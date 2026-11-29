@@ -28,6 +28,21 @@ def positive(column: str) -> CheckConstraint:
     return CheckConstraint(f"{column} > 0", name=f"{column}_positive")
 
 
+def positive_unless_range(low: str, high: str) -> CheckConstraint:
+    """Require a low end above zero, or zero as the start of a range.
+
+    ``0-2 x Vulcan Gun`` is "up to two": a low end of zero is real
+    when a high end above it follows, but a bare zero counts nothing.
+    ``COALESCE`` makes a zero with no high end fail: a comparison with
+    NULL is NULL, and a CHECK lets NULL through. A NULL low end
+    passes, as ``positive`` does.
+    """
+    return CheckConstraint(
+        f"{low} > 0 OR ({low} = 0 AND COALESCE({high}, 0) > 0)",
+        name=f"{low}_positive_unless_range",
+    )
+
+
 def ordered_range(
     low: str, high: str, *, name: str
 ) -> tuple[CheckConstraint, CheckConstraint]:

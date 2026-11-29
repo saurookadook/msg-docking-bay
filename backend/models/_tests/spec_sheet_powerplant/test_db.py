@@ -116,9 +116,35 @@ class TestSpecSheetPowerplantDBConstraints:
         test_db_session.flush()
 
     @pytest.mark.parametrize(
+        "overrides",
+        [
+            {"quantity_min": 0, "quantity_max": 2},
+            {"quantity_min": 0, "quantity_max": 1},
+        ],
+    )
+    def test_accepts_a_range_from_zero(
+        self, test_db_session: Session, overrides: dict[str, Any]
+    ) -> None:
+        """``0-2 x`` on the wiki: up to two."""
+        listing(**overrides)
+
+        test_db_session.flush()
+
+    @pytest.mark.parametrize(
         "overrides, constraint",
         [
-            ({"quantity_min": 0}, "ck_spec_sheet_powerplants_quantity_min_positive"),
+            (
+                {"quantity_min": 0},
+                "ck_spec_sheet_powerplants_quantity_min_positive_unless_range",
+            ),
+            (
+                {"quantity_min": 0, "quantity_max": 0},
+                "ck_spec_sheet_powerplants_quantity_min_positive_unless_range",
+            ),
+            (
+                {"quantity_min": -1, "quantity_max": 2},
+                "ck_spec_sheet_powerplants_quantity_min_positive_unless_range",
+            ),
             (
                 {"quantity_min": 4, "quantity_max": 2},
                 "ck_spec_sheet_powerplants_quantities_in_order",
