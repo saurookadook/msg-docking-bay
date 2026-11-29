@@ -1,5 +1,8 @@
 import mwparserfromhell
 import pytest
+from mwparserfromhell.nodes import Text
+from mwparserfromhell.wikicode import Wikicode
+from pytest_mock import MockerFixture
 
 from ingest.parsers.wikitext import (
     Entry,
@@ -142,6 +145,30 @@ class TestTemplates:
     def test_ignores_nested_templates(self) -> None:
         text = "{{top|{{Infobox/Mobile Weapon|type=Suit}}}}"
 
+        assert find_template(text, "Infobox/Mobile Weapon") is None
+
+    def test_finds_an_opening_template_the_parser_reads_as_text(
+        self, mocker: MockerFixture
+    ) -> None:
+        """Markup later on a page can make the parser read the whole
+        page as text, as on five dump pages; the span alone parses."""
+        page = "{{Infobox/Mobile Weapon\n|type=Suit\n}}\nThe ''Epsy Gundam"
+        real_parse = mwparserfromhell.parse
+
+        def parse(text: str) -> Wikicode:
+            return Wikicode([Text(text)]) if text == page else real_parse(text)
+
+        mocker.patch("ingest.parsers.wikitext.mwparserfromhell.parse", parse)
+
+        template = find_template(page, "Infobox/Mobile Weapon")
+
+        assert template is not None
+        assert plain_text(template_fields(template)["type"]) == "Suit"
+
+    @pytest.mark.parametrize(
+        "text", ["Text first {{Box|a=1}}", "{{Box|a=1", "{{Box|a={{b}}"]
+    )
+    def test_finds_no_opening_template_without_one(self, text: str) -> None:
         assert find_template(text, "Infobox/Mobile Weapon") is None
 
     def test_keeps_a_repeated_fields_last_value(self) -> None:

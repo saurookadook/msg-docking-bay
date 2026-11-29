@@ -92,11 +92,17 @@ def find_template(text: str, name: str) -> Wikicode | None:
 
     The template itself is returned as the only node of a ``Wikicode``,
     so callers read its parameters through ``template_fields``.
+
+    Markup the parser cannot match later on a page (five of the 2026
+    dump's infobox pages, the Turn A Gundam's among them) can make it
+    read the whole page as text, template and all. A page that opens
+    with a template therefore gets a second try: its balanced
+    ``{{...}}`` span, parsed alone.
     """
-    for node in mwparserfromhell.parse(text).nodes:
-        if isinstance(node, Template) and normalize_name(str(node.name)) == name:
-            return mwparserfromhell.parse(str(node))
-    return None
+    found = _top_level_template(text, name)
+    if found is None and (opening := _leading_template(text)) is not None:
+        found = _top_level_template(opening, name)
+    return found
 
 
 def template_fields(code: Wikicode) -> dict[str, Wikicode]:
@@ -133,6 +139,32 @@ def entries(text: str) -> list[Entry]:
     A trailing comma (``22.6~MS,``) leaves an empty entry, dropped here.
     """
     return [_entry(part) for part in _ENTRY_SEPARATOR.split(text) if part.strip()]
+
+
+def _top_level_template(text: str, name: str) -> Wikicode | None:
+    for node in mwparserfromhell.parse(text).nodes:
+        if isinstance(node, Template) and normalize_name(str(node.name)) == name:
+            return mwparserfromhell.parse(str(node))
+    return None
+
+
+def _leading_template(text: str) -> str | None:
+    """Return the template a page opens with, by matching braces."""
+    start = len(text) - len(text.lstrip())
+    if not text.startswith("{{", start):
+        return None
+    depth = 0
+    index = start
+    while index < len(text) - 1:
+        pair = text[index : index + 2]
+        if pair in ("{{", "}}"):
+            depth += 1 if pair == "{{" else -1
+            index += 2
+            if depth == 0:
+                return text[start:index]
+            continue
+        index += 1
+    return None
 
 
 def _entry(raw: str) -> Entry:
