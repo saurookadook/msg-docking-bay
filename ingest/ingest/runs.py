@@ -183,6 +183,18 @@ def latest_runs(
     }
 
 
+def bound_connection(sessions: SessionFactory) -> Connection | None:
+    """Return the connection a session factory is bound to, if any.
+
+    A test's factory is bound to its rolled-back connection, so a run
+    must lock and write on that one; the process's factory is bound to
+    the engine, and a run opens a connection of its own.
+    """
+    with sessions() as session:
+        bind = session.get_bind()
+    return bind if isinstance(bind, Connection) else None
+
+
 def summarize_error(exc: BaseException) -> str:
     """Return the SQLSTATE and constraint, or the exception class name.
 

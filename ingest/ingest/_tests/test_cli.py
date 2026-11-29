@@ -1,15 +1,23 @@
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from _factories.ingest_run.db import IngestRunDBFactory
 from constants.catalog import IngestRunStatus, SourceKind
+from db.db_session_manager import DBSessionManager
+from ingest._tests.dumps import pack_dump, saved_pages_xml
 from ingest.cli import main
-from ingest.runs import SessionFactory
+from ingest.runs import SessionFactory, bound_connection
 from ingest.schema import MIGRATE_HINT, expected_heads
+from models.ingest_run.db import IngestRunDB
+from models.mobile_suit.db import MobileSuitDB
 
 WATERMARK = datetime(2025, 9, 1, 12, 0, tzinfo=UTC)
+DUMP_MADE_AT = datetime(2026, 11, 15, 23, 31, 33, tzinfo=UTC)
+NEWEST_SAVED_REVISION = datetime(2026, 11, 11, 9, 38, 35, tzinfo=UTC)
 
 
 @pytest.fixture(autouse=True)
@@ -99,6 +107,62 @@ class TestStatus:
         assert "Traceback" not in caplog.text
 
 
+class TestFandomSeed:
+    def test_seeds_the_catalog_and_records_the_run(
+        self,
+        tmp_path: Path,
+        test_db_session: Session,
+        run_sessions: SessionFactory,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        dump = pack_dump(tmp_path, saved_pages_xml(), modified_at=DUMP_MADE_AT)
+
+        assert main(["fandom", "seed", str(dump)], session_factory=run_sessions) == 0
+
+        out = capsys.readouterr().out
+        run = test_db_session.scalars(select(IngestRunDB)).one()
+        assert (run.status, run.pages_seen, run.error_count) == (
+            IngestRunStatus.SUCCEEDED,
+            23,
+            0,
+        )
+        assert run.watermark_at == NEWEST_SAVED_REVISION
+        assert (
+            test_db_session.scalar(select(func.count()).select_from(MobileSuitDB)) == 11
+        )
+        assert "Pages seen" in out
+        assert "unresolved_name" in out
+        assert "0 suits, 0 works" in out
+
+    def test_exits_1_for_a_missing_dump(
+        self,
+        tmp_path: Path,
+        run_sessions: SessionFactory,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        missing = tmp_path / "gone.xml.7z"
+
+        assert main(["fandom", "seed", str(missing)], session_factory=run_sessions) == 1
+
+        assert f"No dump file at '{missing}'" in caplog.text
+        assert "Traceback" not in caplog.text
+
+    def test_exits_2_without_an_action(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        with pytest.raises(SystemExit) as exc_info:
+            main(["fandom"])
+
+        assert exc_info.value.code == 2
+        assert "required: action" in capsys.readouterr().err
+
+    def test_runs_on_its_own_connection_in_production(self) -> None:
+        """Production's session factory is bound to the engine."""
+        factory = DBSessionManager().scoped_session.session_factory
+
+        assert bound_connection(factory) is None
+
+
 class TestUsage:
     def test_exits_2_without_a_command(
         self, capsys: pytest.CaptureFixture[str]
@@ -116,4 +180,6 @@ class TestUsage:
             main(["--help"])
 
         assert exc_info.value.code == 0
-        assert "status" in capsys.readouterr().out
+        out = capsys.readouterr().out
+        assert "status" in out
+        assert "fandom" in out
