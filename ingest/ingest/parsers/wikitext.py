@@ -174,6 +174,10 @@ def _entry(raw: str) -> Entry:
         quantity_min = int(match.group(1))
         quantity_max = int(match.group(2) or match.group(1))
         head = head[match.end() :]
+        # Zero starts a range ("0-2 x": up to two), but a count of zero,
+        # or a range that runs backwards, counts nothing: no count.
+        if quantity_max == 0 or quantity_max < quantity_min:
+            quantity_min = quantity_max = None
     tags: tuple[str, ...] = ()
     if match := _TAGS.search(head):
         tags = tuple(literal(tag.strip()) for tag in _TAG.findall(match.group(1)))

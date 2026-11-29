@@ -286,11 +286,16 @@ def parse_series(title: str, text: str) -> SeriesInfobox | None:
         name: literal(plain_text(code))
         for name, code in template_fields(template).items()
     }
+    start_date = parse_date(fields.get("japanese start", ""))
+    end_date = parse_date(fields.get("japanese end", ""))
+    if start_date is not None and end_date is not None and end_date < start_date:
+        # A typo on the page, as on Dr. Acguy's: better none than wrong.
+        end_date = None
     return SeriesInfobox(
-        end_date=parse_date(fields.get("japanese end", "")),
+        end_date=end_date,
         era=era_name(fields.get("era", "")),
         short_name=" ".join(fields.get("shortname", "").split()) or None,
-        start_date=parse_date(fields.get("japanese start", "")),
+        start_date=start_date,
         title=" ".join(fields.get("english", "").split()) or title,
         title_ja=" ".join(fields.get("kanji", "").split()) or None,
         work_type=WORK_TYPES.get(fields.get("media", ""), WorkType.OTHER),

@@ -271,6 +271,16 @@ class TestSeries:
             )
         )
 
+    def test_drops_an_end_date_before_the_start(self) -> None:
+        infobox = parse_series(
+            "Dr. Acguy",
+            "{{Infobox/Gundam/Series\n|japanese start=2019-06-26"
+            "\n|japanese end=2019-03-26\n}}",
+        )
+
+        assert infobox is not None
+        assert (infobox.start_date, infobox.end_date) == (date(2019, 6, 26), None)
+
     def test_has_no_infobox_on_a_unit_page(self) -> None:
         assert parse_series("RX-78-2 Gundam", saved_page_text("RX-78-2 Gundam")) is None
 

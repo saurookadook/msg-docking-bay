@@ -119,6 +119,13 @@ class TestEntries:
             ),
             ("Randy (GBD);", Entry(name="Randy (GBD)", page="Randy (GBD)")),
             ("1 Xeku Eins", Entry(name="1 Xeku Eins")),
+            (
+                "0-2 x Vulcan Gun",
+                Entry(name="Vulcan Gun", quantity_max=2, quantity_min=0),
+            ),
+            ("0 x Vulcan Gun", Entry(name="Vulcan Gun")),
+            ("0-0 x Vulcan Gun", Entry(name="Vulcan Gun")),
+            ("3-1 x Vulcan Gun", Entry(name="Vulcan Gun")),
         ],
     )
     def test_reads_an_entry(self, raw: str, expected: Entry) -> None:
