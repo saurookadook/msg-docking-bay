@@ -177,48 +177,50 @@ class _Loader:
         self.session.commit()
 
     def _write_continuities(self) -> None:
-        """Write each era once, merged case-insensitively (decision 14).
+        """Write each era once, merged on its slug (decision 14).
 
-        The spelling most pages use names it. A ``Universal Century
-        (X)`` era is a child of the Universal Century, which is written
-        first so the parent exists.
+        Spellings that differ only in case or punctuation share a slug,
+        so they are one era, named by the spelling most pages use; one
+        write per era keeps a re-load from touching it. A ``Universal
+        Century (X)`` era is a child of the Universal Century, which is
+        written first so the parent exists.
         """
         spellings: dict[str, Counter[str]] = {}
+        unmapped: set[str] = set()
         eras = [work.infobox.era for work in self.scanned.works] + [
             unit.infobox.era for unit in self.scanned.units
         ]
         for era in eras:
             if era is None:
                 continue
-            spellings.setdefault(era.casefold(), Counter())[era] += 1
+            if (slug := slugify(era)) is None:
+                unmapped.add(era)
+                continue
+            spellings.setdefault(slug, Counter())[era] += 1
             if (parent := parent_era(era)) is not None:
-                spellings.setdefault(parent.casefold(), Counter())[parent] += 0
+                spellings.setdefault(_era_slug(parent), Counter())[parent] += 0
+        for era in sorted(unmapped):
+            self.site_items.append(_item(IngestReviewReason.UNMAPPED_TITLE, "era", era))
         names = {
-            key: min(counts, key=lambda name: (-counts[name], name))
-            for key, counts in spellings.items()
+            slug: min(counts, key=lambda name: (-counts[name], name))
+            for slug, counts in spellings.items()
         }
         continuities = ContinuityFacade(db_session=self.session)
         # Parents first: an era with no parent sorts before children.
-        for key, name in sorted(
+        for slug, name in sorted(
             names.items(), key=lambda item: (parent_era(item[1]) is not None, item[0])
         ):
-            slug = slugify(name)
-            if slug is None:
-                self.site_items.append(
-                    _item(IngestReviewReason.UNMAPPED_TITLE, "era", name)
-                )
-                continue
             parent = parent_era(name)
             continuity = continuities.create_or_update(
                 payload={
                     "name": name,
                     "parent_continuity_id": (
-                        self.continuity_ids.get(parent.casefold()) if parent else None
+                        self.continuity_ids.get(_era_slug(parent)) if parent else None
                     ),
                     "slug": slug,
                 }
             )
-            self.continuity_ids[key] = continuity.id
+            self.continuity_ids[slug] = continuity.id
             self.stats.rows_written += 1
         self.session.commit()
 
@@ -647,7 +649,7 @@ class _Loader:
         return f"slug:{slugify(part.name)}"
 
     def _continuity(self, era: str | None) -> uuid.UUID | None:
-        return self.continuity_ids.get(era.casefold()) if era else None
+        return self.continuity_ids.get(_era_slug(era)) if era else None
 
     def _work_id(self, title: str) -> uuid.UUID | None:
         ref = self.scanned.resolve(title)
@@ -712,6 +714,11 @@ class _Loader:
                 self.report.gone_works,
                 self.report.gone_suits,
             )
+
+
+def _era_slug(era: str) -> str:
+    # An era with no slug was listed for review and has no row.
+    return slugify(era) or ""
 
 
 def _parts_of(unit: UnitPage, kind: PartKind) -> list[Part]:

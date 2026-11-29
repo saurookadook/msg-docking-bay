@@ -196,7 +196,14 @@ def snapshot(session: Session) -> dict[str, Any]:
     state: dict[str, Any] = {
         model.__tablename__: count(session, model) for model in counted
     }
-    for model in (ArmamentDB, MobileSuitDB, SourceDB, SpecSheetDB, WorkDB):
+    for model in (
+        ArmamentDB,
+        ContinuityDB,
+        MobileSuitDB,
+        SourceDB,
+        SpecSheetDB,
+        WorkDB,
+    ):
         state[f"{model.__tablename__}.updated_at"] = session.scalar(
             select(func.max(model.updated_at))
         )
@@ -756,6 +763,34 @@ class TestEdgeCases:
         parent = test_db_session.get_one(ContinuityDB, era.parent_continuity_id)
         assert debuts == {"Mobile Suit Gundam": True, "Mobile Suit Gundam I": False}
         assert (era.slug, parent.slug) == ("universal-century-gq", "universal-century")
+
+    def test_merges_eras_that_share_a_slug(
+        self, test_db_session: Session, load: Load
+    ) -> None:
+        """Written once per load, so a re-load leaves the row alone."""
+        xml = with_pages(
+            unit_page(
+                90016, "RX-78TB-1 Test Gundam", "|era=Universal Century (Thunderbolt)"
+            ),
+            unit_page(
+                90017, "RX-78TB-2 Test Gundam", "|era=Universal Century (Thunderbolt)"
+            ),
+            unit_page(
+                90018, "RX-78TB-3 Test Gundam", "|era=Universal Century (thunderbolt!)"
+            ),
+        )
+        load(xml)
+        before = snapshot(test_db_session)
+
+        load(xml)
+
+        names = set(
+            fresh(test_db_session).scalars(
+                select(ContinuityDB.name).where(ContinuityDB.slug.like("%thunderbolt"))
+            )
+        )
+        assert names == {"Universal Century (Thunderbolt)"}
+        assert snapshot(test_db_session) == before
 
     def test_skips_a_self_link_and_a_repeated_work(
         self, test_db_session: Session, load: Load

@@ -309,8 +309,12 @@ def split_model_number(title: str) -> tuple[str | None, str]:
 
 
 def era_name(value: str) -> str | None:
-    """Return the timeline an ``era`` value names, or ``None``."""
-    era = " ".join(value.split())
+    """Return the timeline an ``era`` value names, or ``None``.
+
+    Underscores are spaces, as in a title: one page writes
+    ``Universal_Century_(Thunderbolt)``.
+    """
+    era = normalize_name(value)
     return None if era.casefold() in NO_ERA else era
 
 

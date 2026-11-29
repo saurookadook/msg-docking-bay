@@ -341,6 +341,7 @@ class TestValues:
         [
             ("Universal Century", "Universal Century"),
             (" Ad  Stella ", "Ad Stella"),
+            ("Universal_Century_(Thunderbolt)", "Universal Century (Thunderbolt)"),
             ("Not Applicable/Specified", None),
             ("unknown", None),
             ("", None),
