@@ -31,3 +31,17 @@ class RunLostError(IngestError):
     run marked it abandoned. Another run may have taken over, so its
     record stands and this run's outcome is not written.
     """
+
+
+class InfoboxError(IngestError):
+    """Raised when an infobox lacks a field the catalog needs (SOUP-12).
+
+    The loader catches it per page and records the page for review, so
+    one bad page never stops a load.
+    """
+
+    def __init__(self, title: str, *, missing: list[str]) -> None:
+        """Name the page and every missing field."""
+        self.missing: tuple[str, ...] = tuple(missing)
+        self.title: str = title
+        super().__init__(f"The infobox on '{title}' has no {', '.join(missing)}")

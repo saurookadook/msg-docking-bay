@@ -1,0 +1,496 @@
+"""Read Gundam Wiki infoboxes into catalog claims; pure (PY-33).
+
+Two templates matter: ``{{Infobox/Mobile Weapon}}`` on unit pages and
+``{{Infobox/Gundam/Series}}`` on work pages. The value grammar is in
+``wikitext``; this module knows which field means what, and in which
+unit (the wiki's Property pages, ``ingestion-spike.md``).
+
+Nothing here touches the database, so names stay names: resolving them
+to rows is the loader's job.
+"""
+
+import re
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from datetime import date
+from enum import StrEnum
+from typing import Final
+
+from mwparserfromhell.wikicode import Wikicode
+
+from constants.catalog import (
+    ArmamentMount,
+    EquipmentFit,
+    MaterialUse,
+    MobileSuitRelationType,
+    UnitType,
+    WorkType,
+)
+from ingest.errors import InfoboxError
+from ingest.parsers.wikitext import (
+    Entry,
+    entries,
+    find_template,
+    literal,
+    normalize_name,
+    plain_text,
+    template_fields,
+)
+
+MOBILE_WEAPON_TEMPLATE: Final = "Infobox/Mobile Weapon"
+SERIES_TEMPLATE: Final = "Infobox/Gundam/Series"
+
+UNIT_TYPES: Final[Mapping[str, UnitType]] = {
+    "Suit": UnitType.SUIT,
+    "Armor": UnitType.ARMOR,
+    "Fighter": UnitType.FIGHTER,
+    "Man-Machine": UnitType.MAN_MACHINE,
+    "Worker": UnitType.WORKER,
+    "Pod": UnitType.POD,
+    "Doll": UnitType.DOLL,
+}
+"""The in-scope ``type`` values; Ship, Vehicle, Weapon and Bit pages
+are left out (``UnitType``)."""
+
+WORK_TYPES: Final[Mapping[str, WorkType]] = {
+    "TV Series": WorkType.TV_SERIES,
+    "Movie": WorkType.FILM,
+    "OVA": WorkType.OVA,
+    "Web Drama": WorkType.ONA,
+    "Manga": WorkType.MANGA,
+    "Novel": WorkType.NOVEL,
+    "Game": WorkType.VIDEO_GAME,
+}
+"""``media`` values; anything else (Variation, Audio Drama, Stage
+Play, Documentary) is ``other``."""
+
+NO_ERA: Final = frozenset({"", "not applicable/specified", "unknown"})
+"""``era`` values, case-folded, that name no timeline."""
+
+ARMAMENT_FIELDS: Final[Mapping[str, ArmamentMount]] = {
+    "fixedArmaments": ArmamentMount.FIXED,
+    "handheldArmaments": ArmamentMount.HANDHELD,
+    "optionalFixedArmaments": ArmamentMount.OPTIONAL_FIXED,
+    "optionalHandheldArmaments": ArmamentMount.OPTIONAL_HANDHELD,
+}
+EQUIPMENT_FIELDS: Final[Mapping[str, EquipmentFit]] = {
+    "standardEquipment": EquipmentFit.STANDARD,
+    "optionalEquipment": EquipmentFit.OPTIONAL,
+}
+MATERIAL_FIELDS: Final[Mapping[str, MaterialUse]] = {
+    "armor": MaterialUse.ARMOR,
+    "bodyframe": MaterialUse.FRAME,
+}
+POWERPLANT_FIELD: Final = "powerplant"
+
+KNOT_KMH: Final = 1.852
+
+NOT_RAW: Final = frozenset({"english", "image", "kanji", "romaji", "tabs", "top"})
+"""Fields kept out of ``raw_infobox``: names, which have columns of
+their own, and presentation (images, banners, version tabs)."""
+
+_NUMBER: Final = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
+_TOTAL_PREFIX: Final = re.compile(r"^total\s*[=:]\s*", re.IGNORECASE)
+_MODEL_NUMBER: Final = re.compile(r"^(\S*\d\S*)\s+(\S.*)$")
+"""A title whose first word holds a digit: ``MS-06F Zaku II``."""
+
+_JAPANESE: Final = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uff66-\uff9f]")
+"""Hiragana, katakana, or a kanji."""
+
+
+class Lineage(StrEnum):
+    """What an ``archetype`` entry says, from its suffix.
+
+    The template sorts entries into rows by it: ``~V`` into variants,
+    ``~C`` into "combines into", and the rest into "developed into".
+    """
+
+    VARIANT = "variant"
+    COMPONENT = "component"
+    DEVELOPED = "developed"
+
+    @property
+    def relation_type(self) -> MobileSuitRelationType | None:
+        """The relation it becomes; ``None`` for a component."""
+        match self:
+            case Lineage.VARIANT:
+                return MobileSuitRelationType.VARIANT_OF
+            case Lineage.DEVELOPED:
+                return MobileSuitRelationType.DEVELOPED_FROM
+            case Lineage.COMPONENT:
+                return None
+
+
+@dataclass(frozen=True)
+class Archetype:
+    """A unit this one derives from, and how."""
+
+    lineage: Lineage
+    name: str
+
+
+@dataclass(frozen=True)
+class Appearance:
+    """A ``series`` entry: a work the unit is in, with its episodes."""
+
+    first_episode: int | None
+    last_episode: int | None
+    title: str
+
+
+@dataclass(frozen=True)
+class Part:
+    """A part a sheet lists, with its count and note."""
+
+    name: str
+    note: str | None = None
+    page: str | None = None
+    """The page a ``Page;Label`` entry links, when it differs."""
+    quantity_max: int | None = None
+    quantity_min: int | None = None
+
+
+@dataclass(frozen=True)
+class Parts:
+    """The base sheet's parts, by kind and placement."""
+
+    armaments: tuple[tuple[ArmamentMount, Part], ...] = ()
+    equipment: tuple[tuple[EquipmentFit, Part], ...] = ()
+    materials: tuple[tuple[MaterialUse, Part], ...] = ()
+    powerplants: tuple[Part, ...] = ()
+
+
+@dataclass(frozen=True)
+class SheetClaim:
+    """One spec sheet: the base one, or a named configuration."""
+
+    configuration: str | None
+    """``None`` for the base sheet; otherwise the note as written."""
+    raw_infobox: dict[str, str]
+    values: dict[str, float]
+    """Spec sheet columns, in SI units."""
+
+
+@dataclass(frozen=True)
+class MobileWeaponInfobox:
+    """What a unit page's infobox claims."""
+
+    archetypes: tuple[Archetype, ...]
+    appearances: tuple[Appearance, ...]
+    debut: str | None
+    era: str | None
+    """The timeline's name; ``None`` when the page names none."""
+    model_number: str | None
+    name: str
+    name_ja: str | None
+    parts: Parts
+    sheets: tuple[SheetClaim, ...]
+    """The base sheet first, then named ones in the order written."""
+    tabs: tuple[str, ...]
+    """The versions' page titles; the first is the main version."""
+    unit_type: UnitType | None
+    """``None`` for a type the catalog leaves out (a Ship, say)."""
+
+
+@dataclass(frozen=True)
+class SeriesInfobox:
+    """What a work page's infobox claims."""
+
+    end_date: date | None
+    era: str | None
+    short_name: str | None
+    start_date: date | None
+    title: str
+    title_ja: str | None
+    work_type: WorkType
+
+
+@dataclass(frozen=True)
+class _Spec:
+    column: str
+    convert: Callable[[float, str | None], float] = field(
+        default=lambda value, note: value
+    )
+
+
+def _tonnes(value: float, note: str | None) -> float:
+    # Rounded: as a binary float, 32.7 * 1000 is 32700.000000000004.
+    return round(value * 1000, 6)
+
+
+def _speed(value: float, note: str | None) -> float:
+    # Four pages give a speed in knots by writing the unit as the note.
+    if note is not None and note.lower() == "knots":
+        return round(value * KNOT_KMH, 6)
+    return value
+
+
+SPECS: Final[Mapping[str, _Spec]] = {
+    "emptyweight": _Spec("empty_weight_kg", _tonnes),
+    "headheight": _Spec("head_height_m"),
+    "height": _Spec("overall_height_m"),
+    "maxaccel": _Spec("max_acceleration_g"),
+    "maxspeed": _Spec("max_speed_kmh", _speed),
+    "poweroutput": _Spec("generator_output_kw"),
+    "sensorrange": _Spec("sensor_range_m"),
+    "turntime": _Spec("turn_time_s"),
+    "weight": _Spec("gross_weight_kg", _tonnes),
+}
+"""Each spec field's column and unit: t for weights (stored as kg),
+then m, G, km/h, kW, m and s, as the Property pages define them."""
+
+THRUST_FIELD: Final = "propRocketThrusters"
+"""Summed into ``total_thrust_kg``; never split into configurations."""
+
+
+def parse_mobile_weapon(title: str, text: str) -> MobileWeaponInfobox | None:
+    """Read a unit page's infobox; ``None`` when the page has none.
+
+    Raises:
+        InfoboxError: The infobox has no ``type``.
+    """
+    template = find_template(text, MOBILE_WEAPON_TEMPLATE)
+    if template is None:
+        return None
+    codes = template_fields(template)
+    fields = {name: plain_text(code) for name, code in codes.items()}
+    raw_type = literal(fields.get("type", ""))
+    if not raw_type:
+        raise InfoboxError(title, missing=["type"])
+    model_number, name = split_model_number(title)
+    return MobileWeaponInfobox(
+        archetypes=tuple(_archetypes(fields.get("archetype", ""))),
+        appearances=tuple(_appearances(fields.get("series", ""))),
+        debut=_single_name(fields.get("debut", "")),
+        era=era_name(literal(fields.get("era", ""))),
+        model_number=model_number,
+        name=name,
+        name_ja=_name_ja(fields.get("kanji", "")),
+        parts=_parts(fields),
+        sheets=tuple(_sheets(fields, codes)),
+        tabs=tuple(_tabs(fields.get("tabs", ""))),
+        unit_type=UNIT_TYPES.get(raw_type),
+    )
+
+
+def parse_series(title: str, text: str) -> SeriesInfobox | None:
+    """Read a work page's infobox; ``None`` when the page has none."""
+    template = find_template(text, SERIES_TEMPLATE)
+    if template is None:
+        return None
+    fields = {
+        name: literal(plain_text(code))
+        for name, code in template_fields(template).items()
+    }
+    return SeriesInfobox(
+        end_date=parse_date(fields.get("japanese end", "")),
+        era=era_name(fields.get("era", "")),
+        short_name=" ".join(fields.get("shortname", "").split()) or None,
+        start_date=parse_date(fields.get("japanese start", "")),
+        title=" ".join(fields.get("english", "").split()) or title,
+        title_ja=" ".join(fields.get("kanji", "").split()) or None,
+        work_type=WORK_TYPES.get(fields.get("media", ""), WorkType.OTHER),
+    )
+
+
+def split_model_number(title: str) -> tuple[str | None, str]:
+    """Split ``MS-06F Zaku II`` into ``("MS-06F", "Zaku II")``.
+
+    The infobox has no model-number field; the title's first word is
+    one when it holds a digit. Otherwise the whole title is the name.
+    """
+    if match := _MODEL_NUMBER.match(title):
+        return match.group(1), match.group(2)
+    return None, title
+
+
+def era_name(value: str) -> str | None:
+    """Return the timeline an ``era`` value names, or ``None``."""
+    era = " ".join(value.split())
+    return None if era.casefold() in NO_ERA else era
+
+
+def parent_era(era: str) -> str | None:
+    """Return the timeline an era branches from: GQ's from UC.
+
+    ``Universal Century (GQ)`` and ``Universal Century (Thunderbolt)``
+    are alternate Universal Centuries; every other era stands alone.
+    """
+    base, paren, _ = era.partition(" (")
+    return base if paren and base == "Universal Century" else None
+
+
+def parse_number(value: str) -> float | None:
+    """Return a whole value as a number, or ``None`` (SOUP-10).
+
+    ``3,200`` is 3200. Anything else in the value (``Unknown``, a
+    range such as ``4.03-4.84``, a unit word) is not a number.
+    """
+    text = value.strip()
+    if not _NUMBER.fullmatch(text):
+        return None
+    number = float(text.replace(",", ""))
+    # Every spec column is CHECKed positive, and 0 is never a real spec.
+    return number if number > 0 else None
+
+
+def parse_date(value: str) -> date | None:
+    """Return an ISO ``YYYY-MM-DD`` date, or ``None`` for anything else.
+
+    The Series infobox writes full dates as ISO; a year alone, or a
+    date not yet announced, is not one.
+    """
+    try:
+        return date.fromisoformat(value.strip())
+    except ValueError:
+        return None
+
+
+def total_thrust(value: str) -> float | None:
+    """Sum the ``N x thrust`` entries, unless the page states a total.
+
+    ``2 x 24000, 4 x 1870`` is 55480 (the wiki writes a multiplication
+    sign or a letter x). A total the page gives
+    (``Total=54000``, ``580000~Total``) wins over the sum. One entry
+    that is not a number (a range, say) makes the total unknown.
+    """
+    total = 0.0
+    for entry in entries(value):
+        stated = _TOTAL_PREFIX.sub("", entry.name)
+        number = parse_number(stated)
+        if number is None:
+            return None
+        if stated != entry.name or (entry.note and "total" in entry.note.lower()):
+            return number
+        total += number * (entry.quantity_min or 1)
+        if entry.quantity_max != entry.quantity_min:
+            return None
+    return total or None
+
+
+def _sheets(
+    fields: Mapping[str, str], codes: Mapping[str, Wikicode]
+) -> list[SheetClaim]:
+    base_values: dict[str, float] = {}
+    named: dict[str, SheetClaim] = {}
+    for name, spec in SPECS.items():
+        for index, entry in enumerate(entries(fields.get(name, ""))):
+            number = parse_number(entry.name)
+            if number is None:
+                continue
+            converted = spec.convert(number, entry.note)
+            if index == 0:
+                base_values[spec.column] = converted
+            elif entry.note is not None:
+                sheet = named.setdefault(
+                    entry.note, SheetClaim(entry.note, raw_infobox={}, values={})
+                )
+                sheet.values[spec.column] = converted
+                sheet.raw_infobox[name] = f"{entry.name}~{entry.note}"
+    thrust = total_thrust(fields.get(THRUST_FIELD, ""))
+    if thrust is not None:
+        base_values["total_thrust_kg"] = thrust
+    raw = {
+        name: str(code).strip()
+        for name, code in codes.items()
+        if name not in NOT_RAW and str(code).strip()
+    }
+    return [SheetClaim(None, raw_infobox=raw, values=base_values), *named.values()]
+
+
+def _parts(fields: Mapping[str, str]) -> Parts:
+    def listed(name: str) -> list[Part]:
+        return [_part(entry) for entry in entries(fields.get(name, "")) if entry.name]
+
+    return Parts(
+        armaments=tuple(
+            (mount, part)
+            for name, mount in ARMAMENT_FIELDS.items()
+            for part in listed(name)
+        ),
+        equipment=tuple(
+            (fit, part)
+            for name, fit in EQUIPMENT_FIELDS.items()
+            for part in listed(name)
+        ),
+        materials=tuple(
+            (use, part)
+            for name, use in MATERIAL_FIELDS.items()
+            for part in listed(name)
+        ),
+        powerplants=tuple(listed(POWERPLANT_FIELD)),
+    )
+
+
+def _part(entry: Entry) -> Part:
+    return Part(
+        name=entry.name,
+        note=entry.note,
+        page=entry.page if entry.page != entry.name else None,
+        quantity_max=entry.quantity_max,
+        quantity_min=entry.quantity_min,
+    )
+
+
+def _archetypes(value: str) -> list[Archetype]:
+    found: list[Archetype] = []
+    for entry in entries(value):
+        if not entry.name:
+            continue
+        suffix = (entry.note or "").strip().upper()
+        lineage = {"V": Lineage.VARIANT, "C": Lineage.COMPONENT}.get(
+            suffix, Lineage.DEVELOPED
+        )
+        found.append(Archetype(lineage=lineage, name=normalize_name(entry.target)))
+    return found
+
+
+def _appearances(value: str) -> list[Appearance]:
+    found: list[Appearance] = []
+    for entry in entries(value):
+        if not entry.name:
+            continue
+        first, _, last = (entry.note or "").partition("~")
+        found.append(
+            Appearance(
+                first_episode=_episode(first),
+                last_episode=_episode(last),
+                title=normalize_name(entry.target),
+            )
+        )
+    return found
+
+
+def _episode(value: str) -> int | None:
+    text = value.strip()
+    return int(text) if text.isdigit() and int(text) > 0 else None
+
+
+def _tabs(value: str) -> list[str]:
+    pages = (entry.split(";", 1)[0] for entry in value.split(","))
+    return [normalize_name(literal(page)) for page in pages if page.strip()]
+
+
+def _single_name(value: str) -> str | None:
+    found = entries(value)
+    return normalize_name(found[0].target) if found and found[0].name else None
+
+
+def _name_ja(kanji: str) -> str | None:
+    """Return the Japanese name, without the model numbers before it.
+
+    ``kanji`` is a list of model numbers and names, written several
+    ways: ``RX-78-2 ガンダム``, ``SCV-70, LMSD-71, MSC-02
+    ホワイトベース``, ``ZGMF-2000~Production グフイグナイテッド``.
+    The name is the first comma- or line-separated part written in
+    Japanese, less the words before it that have none, as ``name``
+    drops the model number. Parts rather than ``entries``: the Japanese
+    can follow a ``~`` note.
+    """
+    for part in re.split(r"[,\n]", literal(kanji)):
+        words = part.split()
+        while words and not _JAPANESE.search(words[0]):
+            words.pop(0)
+        if words:
+            return " ".join(words)
+    return None

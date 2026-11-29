@@ -10,7 +10,9 @@ history is at ``https://gundam.fandom.com/wiki/<title>?action=history``.
 
 import gzip
 import os
+import xml.etree.ElementTree as ET
 from datetime import datetime
+from functools import cache
 from pathlib import Path
 from typing import Final
 
@@ -30,6 +32,16 @@ def saved_pages_xml() -> str:
     """Return the saved pages as one MediaWiki export document."""
     with gzip.open(PAGES_XML, "rt", encoding="utf-8") as stream:
         return stream.read()
+
+
+@cache
+def saved_page_text(title: str) -> str:
+    """Return one saved page's wikitext, by its exact title."""
+    namespace = "{http://www.mediawiki.org/xml/export-0.11/}"
+    for page in ET.fromstring(saved_pages_xml()).iter(f"{namespace}page"):
+        if page.findtext(f"{namespace}title") == title:
+            return page.findtext(f"{namespace}revision/{namespace}text") or ""
+    raise KeyError(f"No saved page '{title}'")
 
 
 def pack_dump(folder: Path, xml: str, *, modified_at: datetime) -> Path:
