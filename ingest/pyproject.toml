@@ -5,6 +5,8 @@ description = "The msg-docking-bay batch ingest service."
 requires-python = ">=3.14"
 dependencies = [
     "msg-docking-bay-backend",
+    "mwparserfromhell>=0.7.2",
+    "py7zr>=1.1.4",
 ]
 
 [project.scripts]
