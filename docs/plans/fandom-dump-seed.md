@@ -289,3 +289,85 @@ Prefix moon with `export PATH="$HOME/.proto/shims:$HOME/.proto/bin:$PATH"`.
   - `GET /api/mobile-suits/rx-78-2-gundam` and `GET /api/mobile-suits/rx-78-2` both return the
     RX-78-2.
   - Count review items by reason, and spot-check ten.
+
+## As built (2026-11-29)
+
+### Commits that differ from the plan
+
+- **`build(docker): add gcc to the ingest build stages`** is an extra commit, ahead of the
+  dependency commit. mwparserfromhell 0.7.2 has no cp314 wheels, so it builds from its sdist.
+  `ingest-base` installs gcc and libc6-dev. `ingest-prod` copies the built venv, so it carries
+  the C tokenizer without a compiler.
+- **Step 3 also added** `get_all_slug_keys()` (a `SlugKey` per row: ID, page ID and slug) on the
+  suit, work and part facades, and `WorkShortNameEntity`. The slug planner reads every row's
+  slug through them.
+- **Five follow-up commits**, each fixing what the real-dump run found:
+  - `fix(ingest): drop a model number written flush against a Japanese name`: `MS-09ドム`
+    becomes `ドム`.
+  - `fix(ingest): find an infobox the wikitext parser reads as text`. On five pages, the Turn A
+    and Epsy Gundams among them, mwparserfromhell reads the whole page as text. A page that
+    opens with a template is retried on its balanced `{{...}}` span.
+  - `fix(ingest): merge eras that differ only in spelling`. `Universal_Century_(Thunderbolt)`
+    was written twice per load, so a no-change re-load moved its `updated_at`. Eras now merge on
+    their slug.
+  - `feat(backend): allow a zero quantity to start a range` (decided 2026-11-29). The wiki
+    writes `0-2 x` for "up to two". `quantity_min_positive` becomes
+    `quantity_min_positive_unless_range` on both armament and powerplant listings:
+    `quantity_min > 0 OR (quantity_min = 0 AND COALESCE(quantity_max, 0) > 0)`. A bare `0` and
+    `0-0` are still refused.
+  - `fix(ingest): drop counts and dates the catalog would refuse`. A bare `0 x`, `0-0 x` or a
+    backwards range is read as no count. An end date before the start (Dr. Acguy) is dropped.
+
+### Departures in the code
+
+- **The loader is two modules.** `loaders/fandom_pages.py` is a pure scan: titles, redirects
+  and parsed infoboxes, page text dropped. `loaders/fandom.py` writes through the facades.
+  `fandom seed` scans before it takes the run lock.
+- **Order within decision 15:** sources, continuities, then parts, each committed. Then the
+  site-wide review list is replaced, once, after every slug and redirect plan is made. Parts
+  are written once per load, with a savepoint per part; a part that fails becomes a site-wide
+  `page_failed` item.
+- **Parts:** a paged part is named after its page title. A part with no page, whose slug is a
+  paged part's, joins that part. Part slugs collide and suffix like suits, but parts have no
+  redirect table, so a renamed part's old slug is not kept. Parts listed twice in one slot add
+  their counts only when both are given, and join distinct notes with a semicolon.
+- **Parser details:**
+  - `remoteArmaments` has no mount, so it is not loaded.
+  - `bodyframe` maps to `MaterialUse.FRAME`.
+  - `maxspeed` noted `knots` is converted, and converted values are rounded to 6 places.
+  - The base sheet's `raw_infobox` holds every field except names and presentation
+    (`NOT_RAW`). A named sheet's holds only its own entries.
+  - `name_ja` is the first comma- or line-separated part of `kanji` written in Japanese,
+    without the model number before it.
+  - Title keys fold NFKC, so a full-width comma matches.
+- **Review values:** `missing_required` holds the page title, since the table refuses an empty
+  value. `rows_written` counts upserts issued, including ones the guard left unchanged.
+- **The fixture** is 23 real pages trimmed to their infoboxes, for licensing. The dump-reader
+  test patches the entry time. `bound_connection()` in `ingest/runs.py` lets the CLI run on a
+  test's connection.
+
+### Verified on the 2026-11-15 dump (dev database, over the dev seed)
+
+The end-to-end run used the dev database as it stood, with the dev seed's four suits and five
+works, rather than a fresh one. All of the seed's rows matched on page ID; none was
+duplicated.
+
+- **First and second load:** 149,890 pages seen and 19 errors, the pages whose infobox has no
+  `type`. The second load wrote no new row and moved no `updated_at`.
+- **Catalog:** 3,185 suits, 752 works, 3,290 sheets and 25 continuities. Ad Stella holds 46
+  suits, and `Universal Century (GQ)` holds 25 under its parent.
+- **API:** `/api/mobile-suits/rx-78-2` serves the RX-78-2, and the Turn A and Epsy Gundams load.
+- **Review list:** 716 items:
+
+  | Reason | Items |
+  | --- | --- |
+  | `unresolved_name` | 511 |
+  | `component_archetype` | 127 |
+  | `unmapped_title` | 45 |
+  | `missing_required` | 19 |
+  | `duplicate_short_name` | 7 |
+  | `ambiguous_redirect` | 7 |
+
+- **Known, as planned:** the RX-78-2 keeps the seed's own `Magnet Coating` sheet beside the
+  parsed `after magnet coating upgrade` one (decision 17). Its `debut`, `Gundam Rising`, is an
+  episode page, so it resolves to no work.
