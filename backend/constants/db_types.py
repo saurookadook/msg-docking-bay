@@ -8,6 +8,7 @@ from constants.catalog import (
     ArmamentMount,
     ContentLicense,
     EquipmentFit,
+    IngestReviewReason,
     IngestRunStatus,
     MaterialUse,
     MobileSuitOrganizationRole,
@@ -44,6 +45,13 @@ SOURCE_KIND_DB_TYPE: Final[Enum] = Enum(
 CONTENT_LICENSE_DB_TYPE: Final[Enum] = Enum(
     ContentLicense,
     name="content_license",
+    values_callable=enum_values,
+    metadata=BaseDB.metadata,
+)
+
+INGEST_REVIEW_REASON_DB_TYPE: Final[Enum] = Enum(
+    IngestReviewReason,
+    name="ingest_review_reason",
     values_callable=enum_values,
     metadata=BaseDB.metadata,
 )

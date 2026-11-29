@@ -14,6 +14,7 @@ from models.character_appearance.db import CharacterAppearanceDB
 from models.character_slug_redirect.db import CharacterSlugRedirectDB
 from models.continuity.db import ContinuityDB
 from models.equipment.db import EquipmentDB
+from models.ingest_review_item.db import IngestReviewItemDB
 from models.ingest_run.db import IngestRunDB
 from models.material.db import MaterialDB
 from models.mechanical_designer.db import MechanicalDesignerDB
@@ -47,6 +48,7 @@ MODELS: Final = (
     CharacterSlugRedirectDB,
     ContinuityDB,
     EquipmentDB,
+    IngestReviewItemDB,
     IngestRunDB,
     MaterialDB,
     MechanicalDesignerDB,

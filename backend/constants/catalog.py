@@ -150,6 +150,33 @@ class IngestRunStatus(StrEnum):
     FAILED = "failed"
 
 
+class IngestReviewReason(StrEnum):
+    """Why a loader set a value aside for a person to look at.
+
+    Each is something the loader would otherwise have had to guess, so
+    it writes nothing for the value and records it here instead.
+    """
+
+    UNRESOLVED_NAME = "unresolved_name"
+    """A name that matches no page, redirect or short name."""
+    UNMAPPED_TITLE = "unmapped_title"
+    """A title with a character the slug symbol map does not cover."""
+    DUPLICATE_SHORT_NAME = "duplicate_short_name"
+    """A series short name claimed by more than one work's page."""
+    NOTE_TOO_LONG = "note_too_long"
+    """A part's ``~`` note longer than the cap on stored notes."""
+    COMPONENT_ARCHETYPE = "component_archetype"
+    """An ``archetype~C`` entry: no relation type means "combines
+    into" yet.
+    """
+    AMBIGUOUS_REDIRECT = "ambiguous_redirect"
+    """A redirect whose slug is a current slug, or claimed twice."""
+    MISSING_REQUIRED = "missing_required"
+    """An infobox without a field the catalog cannot do without."""
+    PAGE_FAILED = "page_failed"
+    """A page whose writes failed and were rolled back."""
+
+
 class LicenseDetails(NamedTuple):
     """How a license is named and linked in an attribution (D6)."""
 
