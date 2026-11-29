@@ -16,8 +16,8 @@ are in `docs/plans/` (`data-ingestion.md`, `phase-2-ingest-service.md`).
 - Import the backend's packages exactly as the backend does: `config.env_vars`,
   `db.db_session_manager`, `models.<entity>.db`, `constants.catalog`,
   `utils.logging.init`. Never redefine a model, enum, constant or `EnvVars` field here.
-- **The backend owns the schema.** A new table, column or enum type is a backend PR with
-  its migration, landed before the ingest code that writes it. Ingest only writes rows,
+- **The backend owns the schema.** A new table, column or enum type is a `feat(backend)`
+  commit or PR with its migration, landed before the ingest code that writes it. Ingest only writes rows,
   as the app role, and never migrates.
 - Pydantic entities and facades live in `backend/models/<entity>/`, even when ingest is
   their first caller.
