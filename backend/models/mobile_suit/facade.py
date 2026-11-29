@@ -8,7 +8,7 @@ from sqlalchemy import ColumnElement, case, func, or_, select
 from sqlalchemy.orm import aliased, contains_eager, joinedload
 
 from constants.catalog import UnitType
-from models.base.facade import BaseFacade, SlugColumns
+from models.base.facade import BaseFacade, SlugColumns, SlugKey
 from models.base.page import Page
 from models.continuity.db import ContinuityDB
 from models.mobile_suit.db import MobileSuitDB
@@ -232,6 +232,22 @@ class MobileSuitFacade(BaseFacade):
         """Upsert a suit on its slug (SQLA-25)."""
         suit = self._upsert(MobileSuitDB, payload=payload, conflict_columns=["slug"])
         return MobileSuitEntity.model_validate(suit)
+
+    def create_or_update_by_page_id(
+        self, *, payload: Mapping[str, Any]
+    ) -> MobileSuitEntity:
+        """Upsert on the Gundam Wiki page ID (D2, SQLA-25).
+
+        A renamed page updates its row in place, slug and all.
+        """
+        row = self._upsert_by_page_id(MobileSuitDB, payload=payload)
+        return MobileSuitEntity.model_validate(row)
+
+    def get_all_slug_keys(self) -> list[SlugKey]:
+        """Return each row's ID, page ID and slug, by slug (D2)."""
+        return self._get_slug_keys(
+            MobileSuitDB.id, MobileSuitDB.fandom_page_id, MobileSuitDB.slug
+        )
 
     def create_or_update_spec_sheet(
         self, *, payload: Mapping[str, Any]

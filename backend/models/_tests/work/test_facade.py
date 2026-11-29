@@ -11,6 +11,7 @@ from _factories.continuity.db import ContinuityDBFactory
 from _factories.source.db import SourceDBFactory
 from _factories.work.db import WorkDBFactory
 from _factories.work_relation.db import WorkRelationDBFactory
+from _factories.work_short_name.db import WorkShortNameDBFactory
 from _factories.work_slug_redirect.db import WorkSlugRedirectDBFactory
 from constants.catalog import WorkRelationType, WorkType
 from models._tests.query_count import CountStatements
@@ -370,6 +371,32 @@ class TestWorkFacadeWrites:
         )
 
         assert redirect.work_id == MSG_ID
+
+    def test_create_or_update_short_name(self, test_db_session: Session) -> None:
+        short_name = WorkFacade(db_session=test_db_session).create_or_update_short_name(
+            payload={"short_name": "MSG", "work_id": MSG_ID}
+        )
+
+        assert short_name.short_name == "MSG"
+        assert short_name.work_id == MSG_ID
+
+    def test_create_or_update_short_name_repoints_it(
+        self, test_db_session: Session, mock_utcnow: datetime
+    ) -> None:
+        WorkShortNameDBFactory(short_name="MSG", work_id=ZETA_ID)
+        test_db_session.commit()
+        facade = WorkFacade(db_session=test_db_session)
+
+        moved = facade.create_or_update_short_name(
+            payload={"short_name": "MSG", "work_id": MSG_ID}
+        )
+        again = facade.create_or_update_short_name(
+            payload={"short_name": "MSG", "work_id": MSG_ID}
+        )
+
+        assert moved.work_id == MSG_ID
+        assert moved.updated_at != mock_utcnow
+        assert again.updated_at == moved.updated_at
 
 
 class TestWorkCardEntity:
