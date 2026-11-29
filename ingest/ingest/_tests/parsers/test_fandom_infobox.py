@@ -184,6 +184,24 @@ class TestOtherUnits:
         )
         assert turn_a.name_ja == f"{TURN_A}ガンダム"
 
+    @pytest.mark.parametrize(
+        ("title", "name_ja"),
+        [("MS-09 Dom", "ドム"), ("MS-09R Rick Dom", "リック・ドム")],
+    )
+    def test_drops_a_model_number_written_flush_against_the_name(
+        self, title: str, name_ja: str
+    ) -> None:
+        assert unit(title).name_ja == name_ja
+
+    def test_keeps_a_letter_that_is_part_of_the_name(self) -> None:
+        infobox = parse_mobile_weapon(
+            "GF13-017NJ Shining Gundam",
+            "{{Infobox/Mobile Weapon|type=Suit|kanji=GF13-017NJ Gガンダム}}",
+        )
+
+        assert infobox is not None
+        assert infobox.name_ja == "Gガンダム"
+
     def test_keeps_a_full_width_comma_in_a_name(self) -> None:
         """The wiki writes it full width so the entry is not split."""
         statue = unit("RX-78F00 Gundam")

@@ -97,6 +97,10 @@ _MODEL_NUMBER: Final = re.compile(r"^(\S*\d\S*)\s+(\S.*)$")
 _JAPANESE: Final = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uff66-\uff9f]")
 """Hiragana, katakana, or a kanji."""
 
+_GLUED_MODEL_NUMBER: Final = re.compile(r"^[A-Za-z0-9-]*\d[A-Za-z0-9-]*(?=\S)")
+"""A model number written flush against the name: ``MS-09ドム``. It
+needs a digit, so ``Gガンダム`` keeps its G."""
+
 
 class Lineage(StrEnum):
     """What an ``archetype`` entry says, from its suffix.
@@ -483,14 +487,16 @@ def _name_ja(kanji: str) -> str | None:
     ways: ``RX-78-2 ガンダム``, ``SCV-70, LMSD-71, MSC-02
     ホワイトベース``, ``ZGMF-2000~Production グフイグナイテッド``.
     The name is the first comma- or line-separated part written in
-    Japanese, less the words before it that have none, as ``name``
-    drops the model number. Parts rather than ``entries``: the Japanese
-    can follow a ``~`` note.
+    Japanese, less the words before it that have none and a model
+    number written flush against it (``MS-09ドム``), as ``name`` drops
+    the model number. Parts rather than ``entries``: the Japanese can
+    follow a ``~`` note.
     """
     for part in re.split(r"[,\n]", literal(kanji)):
         words = part.split()
         while words and not _JAPANESE.search(words[0]):
             words.pop(0)
         if words:
+            words[0] = _GLUED_MODEL_NUMBER.sub("", words[0])
             return " ".join(words)
     return None
