@@ -279,8 +279,10 @@ class TestLoadsTheSavedPages:
         source = test_db_session.get_one(SourceDB, sheets[None].source_id)
 
         assert sheets.keys() == {None, "after magnet coating upgrade"}
-        assert (sheets[None].head_height_m, sheets[None].turn_time_s) == (18.0, 1.5)
-        assert sheets["after magnet coating upgrade"].turn_time_s == 1.1
+        assert (sheets[None].head_height_m, sheets[None].turn_time_s) == pytest.approx(
+            (18.0, 1.5)
+        )
+        assert sheets["after magnet coating upgrade"].turn_time_s == pytest.approx(1.1)
         assert sheets["after magnet coating upgrade"].head_height_m is None
         assert (source.external_id, source.revision_id) == ("2586", 707889)
         assert source.url == "https://gundam.fandom.com/wiki/RX-78-2_Gundam"

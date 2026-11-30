@@ -66,17 +66,19 @@ class TestRX782Gundam:
         base = unit("RX-78-2 Gundam").sheets[0]
 
         assert base.configuration is None
-        assert base.values == {
-            "empty_weight_kg": 43400.0,
-            "generator_output_kw": 1380.0,
-            "gross_weight_kg": 60000.0,
-            "head_height_m": 18.0,
-            "max_acceleration_g": 0.93,
-            "max_speed_kmh": 165.0,
-            "sensor_range_m": 5700.0,
-            "total_thrust_kg": 55480.0,
-            "turn_time_s": 1.5,
-        }
+        assert base.values == pytest.approx(
+            {
+                "empty_weight_kg": 43400.0,
+                "generator_output_kw": 1380.0,
+                "gross_weight_kg": 60000.0,
+                "head_height_m": 18.0,
+                "max_acceleration_g": 0.93,
+                "max_speed_kmh": 165.0,
+                "sensor_range_m": 5700.0,
+                "total_thrust_kg": 55480.0,
+                "turn_time_s": 1.5,
+            }
+        )
         assert base.raw_infobox["turntime"] == "1.5, 1.1~after magnet coating upgrade"
         assert "image" not in base.raw_infobox
         assert "tabs" not in base.raw_infobox
@@ -85,7 +87,7 @@ class TestRX782Gundam:
         [_, upgraded] = unit("RX-78-2 Gundam").sheets
 
         assert upgraded.configuration == "after magnet coating upgrade"
-        assert upgraded.values == {"turn_time_s": 1.1}
+        assert upgraded.values == pytest.approx({"turn_time_s": 1.1})
         assert upgraded.raw_infobox == {"turntime": "1.1~after magnet coating upgrade"}
 
     def test_reads_its_versions_and_lineage(self) -> None:
@@ -152,7 +154,7 @@ class TestOtherUnits:
         double_zeta = unit(f"MSZ-010 {ZETA}{ZETA} Gundam")
 
         assert double_zeta.name == f"{ZETA}{ZETA} Gundam"
-        assert double_zeta.sheets[0].values["empty_weight_kg"] == 32700.0
+        assert double_zeta.sheets[0].values["empty_weight_kg"] == pytest.approx(32700.0)
         assert double_zeta.parts.materials == (
             (
                 MaterialUse.ARMOR,
@@ -346,7 +348,8 @@ class TestValues:
         )
 
         assert infobox is not None
-        assert infobox.sheets[0].values == {"max_speed_kmh": 83.34}
+        # 45 knots at 1.852 km/h a knot.
+        assert infobox.sheets[0].values == pytest.approx({"max_speed_kmh": 83.34})
 
     def test_skips_unparseable_and_noteless_further_values(self) -> None:
         infobox = parse_mobile_weapon(
@@ -355,10 +358,9 @@ class TestValues:
         )
 
         assert infobox is not None
-        assert [(sheet.configuration, sheet.values) for sheet in infobox.sheets] == [
-            (None, {}),
-            ("Armed", {"gross_weight_kg": 60000.0}),
-        ]
+        assert [sheet.configuration for sheet in infobox.sheets] == [None, "Armed"]
+        assert infobox.sheets[0].values == {}
+        assert infobox.sheets[1].values == pytest.approx({"gross_weight_kg": 60000.0})
 
     @pytest.mark.parametrize(
         ("value", "parsed"),
