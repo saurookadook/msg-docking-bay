@@ -1,6 +1,6 @@
 """Load characters, organizations and designers from the saved pages."""
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from sqlalchemy import select
 
@@ -11,6 +11,7 @@ from ingest._tests.loaders.support import (
     Load,
     fail_for,
     fresh,
+    infobox_page,
     renamed,
     review_items,
     unit_page,
@@ -35,6 +36,8 @@ if TYPE_CHECKING:
     from pytest_mock import MockerFixture
     from sqlalchemy.orm import Session
 
+CHARACTER: Final = "Gundam/Character"
+FACTION: Final = "Gundam/Faction"
 CHARACTER_SLUGS = {
     "amuro-ray",
     "amuro-ray-origin",
@@ -75,24 +78,6 @@ def designers(session: Session) -> dict[str, int | None]:
         row.slug: row.fandom_page_id
         for row in fresh(session).scalars(select(MechanicalDesignerDB))
     }
-
-
-def faction_page(page_id: int, *, title: str, fields: str) -> str:
-    text = f"{{{{Infobox/Gundam/Faction\n{fields}\n}}}}"
-    return page_xml(
-        page_id=page_id,
-        title=title,
-        revisions=[(page_id, "2026-01-01T00:00:00Z", text)],
-    )
-
-
-def character_page(page_id: int, *, title: str, fields: str) -> str:
-    text = f"{{{{Infobox/Gundam/Character\n{fields}\n}}}}"
-    return page_xml(
-        page_id=page_id,
-        title=title,
-        revisions=[(page_id, "2026-01-01T00:00:00Z", text)],
-    )
 
 
 class TestLoadsThePeople:
@@ -238,11 +223,24 @@ class TestOrganizationParents:
         """A loop, a character and a missing page: none is written."""
         load(
             with_pages(
-                faction_page(90030, title="Titans", fields="|parent=Test Fleet"),
-                faction_page(90031, title="Test Fleet", fields="|parent=Titans"),
-                faction_page(90032, title="Karaba", fields="|parent=Amuro Ray"),
-                faction_page(90033, title="AEUG", fields="|parent=No Such Faction"),
-                faction_page(90034, title="Test Squad", fields="|parent=Titans"),
+                infobox_page(
+                    90030, title="Titans", infobox=FACTION, fields="|parent=Test Fleet"
+                ),
+                infobox_page(
+                    90031, title="Test Fleet", infobox=FACTION, fields="|parent=Titans"
+                ),
+                infobox_page(
+                    90032, title="Karaba", infobox=FACTION, fields="|parent=Amuro Ray"
+                ),
+                infobox_page(
+                    90033,
+                    title="AEUG",
+                    infobox=FACTION,
+                    fields="|parent=No Such Faction",
+                ),
+                infobox_page(
+                    90034, title="Test Squad", infobox=FACTION, fields="|parent=Titans"
+                ),
             )
         )
 
@@ -265,8 +263,13 @@ class TestOrganizationParents:
     ) -> None:
         load(
             with_pages(
-                faction_page(90035, title="Test Child", fields="|parent=Test Parent"),
-                faction_page(90036, title="Test Parent", fields=""),
+                infobox_page(
+                    90035,
+                    title="Test Child",
+                    infobox=FACTION,
+                    fields="|parent=Test Parent",
+                ),
+                infobox_page(90036, title="Test Parent", infobox=FACTION, fields=""),
             )
         )
 
@@ -360,8 +363,13 @@ class TestFailingPeoplePages:
         """The failed page keeps its stored parent, the child."""
         load(
             with_pages(
-                faction_page(90037, title="Test Wing", fields="|parent=Test Corps"),
-                faction_page(90038, title="Test Corps", fields=""),
+                infobox_page(
+                    90037,
+                    title="Test Wing",
+                    infobox=FACTION,
+                    fields="|parent=Test Corps",
+                ),
+                infobox_page(90038, title="Test Corps", infobox=FACTION, fields=""),
             )
         )
         fail_for(
@@ -373,8 +381,13 @@ class TestFailingPeoplePages:
 
         load(
             with_pages(
-                faction_page(90037, title="Test Wing", fields=""),
-                faction_page(90038, title="Test Corps", fields="|parent=Test Wing"),
+                infobox_page(90037, title="Test Wing", infobox=FACTION, fields=""),
+                infobox_page(
+                    90038,
+                    title="Test Corps",
+                    infobox=FACTION,
+                    fields="|parent=Test Wing",
+                ),
             )
         )
 
@@ -470,7 +483,11 @@ class TestDesignerNames:
     def test_lists_a_character_page_with_no_slug(
         self, test_db_session: Session, load: Load
     ) -> None:
-        load(with_pages(character_page(90043, title="ララァ", fields="")))
+        load(
+            with_pages(
+                infobox_page(90043, title="ララァ", infobox=CHARACTER, fields="")
+            )
+        )
 
         assert (
             90043,

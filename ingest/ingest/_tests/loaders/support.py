@@ -68,22 +68,24 @@ def renamed(*, old: str, new: str) -> str:
     return saved_pages_xml().replace(f"<title>{old}</title>", f"<title>{new}</title>")
 
 
-def unit_page(page_id: int, *, title: str, fields: str) -> str:
-    text = f"{{{{Infobox/Mobile Weapon\n|type=Suit\n{fields}\n}}}}"
+def infobox_page(page_id: int, *, title: str, infobox: str, fields: str) -> str:
+    """A page that is only an infobox, ``{{Infobox/<infobox>}}``."""
+    text = f"{{{{Infobox/{infobox}\n{fields}\n}}}}"
     return page_xml(
         page_id=page_id,
         title=title,
         revisions=[(page_id, "2026-01-01T00:00:00Z", text)],
+    )
+
+
+def unit_page(page_id: int, *, title: str, fields: str) -> str:
+    return infobox_page(
+        page_id, title=title, infobox="Mobile Weapon", fields=f"|type=Suit\n{fields}"
     )
 
 
 def series_page(page_id: int, *, title: str, fields: str) -> str:
-    text = f"{{{{Infobox/Gundam/Series\n{fields}\n}}}}"
-    return page_xml(
-        page_id=page_id,
-        title=title,
-        revisions=[(page_id, "2026-01-01T00:00:00Z", text)],
-    )
+    return infobox_page(page_id, title=title, infobox="Gundam/Series", fields=fields)
 
 
 def redirect_page(page_id: int, *, title: str, target: str) -> str:
