@@ -7,8 +7,7 @@ page that has an infobox. The page text is dropped once parsed.
 
 import unicodedata
 from collections.abc import Iterable, Mapping
-from datetime import datetime
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from pydantic import AwareDatetime
 
@@ -22,6 +21,9 @@ from ingest.parsers.fandom_infobox import (
 from ingest.parsers.wikitext import normalize_name
 from ingest.services.fandom_dump import MAIN_NAMESPACE, DumpPage
 from ingest.value_object import ValueObject
+
+if TYPE_CHECKING:
+    from datetime import datetime
 
 REDIRECT_HOPS: Final = 3
 """How many redirects a name may pass through to reach its article.

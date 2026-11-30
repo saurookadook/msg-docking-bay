@@ -1,6 +1,7 @@
 """Fixtures for the ingest package's tests (PYTEST-9)."""
 
 from collections.abc import Callable, Iterator
+from typing import TYPE_CHECKING
 
 import pytest
 from sqlalchemy import Connection, delete, select
@@ -9,8 +10,10 @@ from sqlalchemy.orm import Session, sessionmaker
 from constants.catalog import IngestRunStatus
 from db.db_session_manager import DBSessionManager
 from ingest._tests.dumps import saved_pages_xml
-from ingest.runs import SessionFactory
 from models.ingest_run.db import IngestRunDB
+
+if TYPE_CHECKING:
+    from ingest.runs import SessionFactory
 
 
 @pytest.fixture(scope="session")

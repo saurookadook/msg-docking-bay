@@ -1,10 +1,9 @@
 from datetime import UTC, datetime
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import py7zr
 import pytest
-from pytest_mock import MockerFixture
 
 from ingest._tests.dumps import ENTRY_NAME, export, pack_dump, page_xml
 from ingest.errors import FandomDumpError
@@ -14,6 +13,11 @@ from ingest.services.fandom_dump import (
     open_dump,
     page_url,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from pytest_mock import MockerFixture
 
 MADE_AT = datetime(2026, 11, 15, 23, 31, 33, tzinfo=UTC)
 

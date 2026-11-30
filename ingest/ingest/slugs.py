@@ -17,12 +17,14 @@ page title and never a guess:
 import re
 import unicodedata
 from collections.abc import Mapping, Sequence
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from pydantic import Field
 
 from ingest.value_object import ValueObject
-from models.base.facade import SlugKey
+
+if TYPE_CHECKING:
+    from models.base.facade import SlugKey
 
 SYMBOLS: Final[Mapping[str, str]] = {
     "\N{FOR ALL}": "turn-a",

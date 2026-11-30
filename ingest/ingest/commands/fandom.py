@@ -4,12 +4,11 @@ The dump is a local file Fandom publishes; nothing here requests
 ``gundam.fandom.com`` (ADR 0002).
 """
 
-import argparse
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from rich.console import Console
 from rich.table import Table
-from sqlalchemy.orm import Session
 
 from constants.catalog import SourceKind
 from ingest.commands.command import Command
@@ -18,6 +17,11 @@ from ingest.loaders.fandom import LoadReport, load_dump
 from ingest.loaders.fandom_pages import scan
 from ingest.runs import RunStats, SessionFactory, bound_connection
 from ingest.services.fandom_dump import open_dump
+
+if TYPE_CHECKING:
+    import argparse
+
+    from sqlalchemy.orm import Session
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:

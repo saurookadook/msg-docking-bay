@@ -1,20 +1,23 @@
 """What every step of a load shares: its session, counts and IDs."""
 
 import logging
-import uuid
 from collections import Counter
-from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
-from datetime import datetime
-from typing import Final, NotRequired, Protocol, TypedDict
-
-from sqlalchemy.orm import Session
+from typing import TYPE_CHECKING, Final, NotRequired, Protocol, TypedDict
 
 from constants.catalog import IngestReviewReason, SourceKind
-from ingest.loaders.fandom_pages import PageMeta, ScannedDump
 from ingest.runs import RunStats, summarize_error
 from ingest.slugs import SlugPlan, slugify
 from models.ingest_review_item.facade import IngestReviewItemFacade
+
+if TYPE_CHECKING:
+    import uuid
+    from collections.abc import Iterable, Iterator
+    from datetime import datetime
+
+    from sqlalchemy.orm import Session
+
+    from ingest.loaders.fandom_pages import PageMeta, ScannedDump
 
 logger = logging.getLogger(__name__)
 

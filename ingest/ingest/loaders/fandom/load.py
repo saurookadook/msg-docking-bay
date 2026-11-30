@@ -1,10 +1,7 @@
 """Run a load's steps in decision 15's order."""
 
 import logging
-from collections.abc import Sequence
-from datetime import datetime
-
-from sqlalchemy.orm import Session
+from typing import TYPE_CHECKING
 
 from constants.catalog import IngestReviewReason
 from ingest.loaders.fandom.context import LoadContext, LoadReport, item
@@ -12,12 +9,19 @@ from ingest.loaders.fandom.parts import PartWriter
 from ingest.loaders.fandom.shared import write_continuities, write_sources
 from ingest.loaders.fandom.suits import SuitWriter
 from ingest.loaders.fandom.works import list_duplicate_short_names, write_works
-from ingest.loaders.fandom_pages import ScannedDump
-from ingest.runs import RunStats
 from ingest.slugs import SlugPlan, plan_redirect_slugs, plan_slugs
-from models.base.facade import SlugKey
 from models.mobile_suit.facade import MobileSuitFacade
 from models.work.facade import WorkFacade
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from datetime import datetime
+
+    from sqlalchemy.orm import Session
+
+    from ingest.loaders.fandom_pages import ScannedDump
+    from ingest.runs import RunStats
+    from models.base.facade import SlugKey
 
 logger = logging.getLogger(__name__)
 

@@ -1,8 +1,9 @@
+from typing import TYPE_CHECKING
+
 import mwparserfromhell
 import pytest
 from mwparserfromhell.nodes import Text
 from mwparserfromhell.wikicode import Wikicode
-from pytest_mock import MockerFixture
 
 from ingest.parsers.wikitext import (
     Entry,
@@ -14,6 +15,9 @@ from ingest.parsers.wikitext import (
     plain_text,
     template_fields,
 )
+
+if TYPE_CHECKING:
+    from pytest_mock import MockerFixture
 
 
 def text_of(wikitext: str) -> str:

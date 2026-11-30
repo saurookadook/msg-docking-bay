@@ -11,15 +11,17 @@ history is at ``https://gundam.fandom.com/wiki/<title>?action=history``.
 import gzip
 import os
 import xml.etree.ElementTree as ET
-from collections.abc import Sequence
-from datetime import datetime
 from functools import cache
 from pathlib import Path
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 import py7zr
 
 import ingest
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from datetime import datetime
 
 PAGES_XML: Final = (
     Path(ingest.__file__).parent / "_fixtures" / "fandom" / "pages.xml.gz"

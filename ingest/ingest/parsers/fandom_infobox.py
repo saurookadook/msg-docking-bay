@@ -13,9 +13,7 @@ import re
 from collections.abc import Callable, Mapping
 from datetime import date
 from enum import StrEnum
-from typing import Final, assert_never
-
-from mwparserfromhell.wikicode import Wikicode
+from typing import TYPE_CHECKING, Final, assert_never
 
 from constants.catalog import (
     ArmamentMount,
@@ -37,6 +35,9 @@ from ingest.parsers.wikitext import (
     template_fields,
 )
 from ingest.value_object import ValueObject
+
+if TYPE_CHECKING:
+    from mwparserfromhell.wikicode import Wikicode
 
 MOBILE_WEAPON_TEMPLATE: Final = "Infobox/Mobile Weapon"
 SERIES_TEMPLATE: Final = "Infobox/Gundam/Series"

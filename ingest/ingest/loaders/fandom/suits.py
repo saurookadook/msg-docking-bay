@@ -9,19 +9,22 @@ second writes its lineage, which can name any suit once all are
 written, then its review items, found in both passes.
 """
 
-import uuid
-from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from constants.catalog import IngestReviewReason, MobileSuitRelationType
 from ingest.loaders.fandom.context import LoadContext, ReviewItem, item
-from ingest.loaders.fandom.parts import PartWriter
-from ingest.loaders.fandom_pages import UnitPage
 from ingest.parsers.fandom_infobox import Lineage
-from ingest.slugs import SlugPlan
-from models.base.facade import SlugKey
 from models.mobile_suit.facade import MobileSuitFacade
 from models.spec_sheet.entity import SPEC_SHEET_FIELDS
+
+if TYPE_CHECKING:
+    import uuid
+    from collections.abc import Mapping, Sequence
+
+    from ingest.loaders.fandom.parts import PartWriter
+    from ingest.loaders.fandom_pages import UnitPage
+    from ingest.slugs import SlugPlan
+    from models.base.facade import SlugKey
 
 
 class SuitWriter:

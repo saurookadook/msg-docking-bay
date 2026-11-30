@@ -9,11 +9,10 @@ a person downloaded (ADR 0002, ``ingestion-spike.md``). A dump is one
 import logging
 import tempfile
 import xml.etree.ElementTree as ET
-from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
-from typing import Final
+from typing import TYPE_CHECKING, Final
 from urllib.parse import quote
 
 import py7zr
@@ -22,6 +21,9 @@ from pydantic import AwareDatetime
 
 from ingest.errors import FandomDumpError
 from ingest.value_object import ValueObject
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Iterator
 
 logger = logging.getLogger(__name__)
 

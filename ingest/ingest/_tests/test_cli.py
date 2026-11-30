@@ -1,9 +1,8 @@
 from datetime import UTC, datetime
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
 
 from _factories.ingest_run.db import IngestRunDBFactory
 from constants.catalog import IngestRunStatus, SourceKind
@@ -14,6 +13,11 @@ from ingest.runs import SessionFactory, bound_connection
 from ingest.schema import MIGRATE_HINT, expected_heads
 from models.ingest_run.db import IngestRunDB
 from models.mobile_suit.db import MobileSuitDB
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from sqlalchemy.orm import Session
 
 WATERMARK = datetime(2025, 9, 1, 12, 0, tzinfo=UTC)
 DUMP_MADE_AT = datetime(2026, 11, 15, 23, 31, 33, tzinfo=UTC)

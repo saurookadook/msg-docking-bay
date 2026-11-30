@@ -9,7 +9,7 @@ maps live in ``fandom_infobox``.
 
 import re
 import unicodedata
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 import mwparserfromhell
 from mwparserfromhell.nodes import (
@@ -22,9 +22,11 @@ from mwparserfromhell.nodes import (
     Text,
     Wikilink,
 )
-from mwparserfromhell.wikicode import Wikicode
 
 from ingest.value_object import ValueObject
+
+if TYPE_CHECKING:
+    from mwparserfromhell.wikicode import Wikicode
 
 _INVISIBLE: Final = re.compile(r"[\u200b-\u200f\u2060\ufeff]")
 """Zero-width marks and joiners, such as the U+200E that five pages

@@ -1,14 +1,18 @@
 """Write works from the dump's Series pages (decision 2)."""
 
 from collections import Counter
-from collections.abc import Mapping, Sequence
-from collections.abc import Set as AbstractSet
+from typing import TYPE_CHECKING
 
 from constants.catalog import IngestReviewReason
 from ingest.loaders.fandom.context import LoadContext, item
-from ingest.slugs import SlugPlan
-from models.base.facade import SlugKey
 from models.work.facade import WorkFacade
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+    from collections.abc import Set as AbstractSet
+
+    from ingest.slugs import SlugPlan
+    from models.base.facade import SlugKey
 
 
 def list_duplicate_short_names(context: LoadContext) -> set[str]:

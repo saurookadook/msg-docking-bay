@@ -4,13 +4,10 @@ import itertools
 import re
 from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, datetime
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
-from pytest_mock import MockerFixture
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
 
 from _factories.mobile_suit.db import MobileSuitDBFactory
 from constants.catalog import (
@@ -19,7 +16,6 @@ from constants.catalog import (
     MobileSuitRelationType,
     WorkType,
 )
-from db.base_db import RootDB
 from ingest._tests.dumps import pack_dump, page_xml, saved_pages_xml
 from ingest.loaders.fandom import NOTE_MAX_LENGTH, LoadReport, load_dump
 from ingest.loaders.fandom_pages import scan
@@ -42,6 +38,14 @@ from models.work.db import WorkDB
 from models.work.facade import WorkFacade
 from models.work_short_name.db import WorkShortNameDB
 from models.work_slug_redirect.db import WorkSlugRedirectDB
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from pytest_mock import MockerFixture
+    from sqlalchemy.orm import Session
+
+    from db.base_db import RootDB
 
 MADE_AT = datetime(2026, 11, 15, 23, 31, 33, tzinfo=UTC)
 NEWEST_SAVED_REVISION = datetime(2026, 11, 11, 9, 38, 35, tzinfo=UTC)

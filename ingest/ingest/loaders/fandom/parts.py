@@ -11,7 +11,7 @@ import logging
 import uuid
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from typing import Any, Final, Literal, Protocol
+from typing import TYPE_CHECKING, Any, Final, Literal, Protocol
 
 from sqlalchemy.orm import Session
 
@@ -22,13 +22,11 @@ from constants.catalog import (
     MaterialUse,
 )
 from ingest.loaders.fandom.context import LoadContext, ReviewItem, item
-from ingest.loaders.fandom_pages import PageRef, UnitPage
 from ingest.parsers.fandom_infobox import Part, Parts
 from ingest.parsers.wikitext import Quantity
 from ingest.runs import summarize_error
 from ingest.slugs import plan_slugs, slugify
 from models.armament.facade import ArmamentFacade
-from models.base.facade import SlugKey
 from models.equipment.facade import EquipmentFacade
 from models.material.facade import MaterialFacade
 from models.powerplant.facade import PowerplantFacade
@@ -36,6 +34,10 @@ from models.spec_sheet_armament.facade import SpecSheetArmamentFacade
 from models.spec_sheet_equipment.facade import SpecSheetEquipmentFacade
 from models.spec_sheet_material.facade import SpecSheetMaterialFacade
 from models.spec_sheet_powerplant.facade import SpecSheetPowerplantFacade
+
+if TYPE_CHECKING:
+    from ingest.loaders.fandom_pages import PageRef, UnitPage
+    from models.base.facade import SlugKey
 
 logger = logging.getLogger(__name__)
 
