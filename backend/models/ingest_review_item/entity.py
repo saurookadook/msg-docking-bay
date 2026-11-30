@@ -2,10 +2,10 @@
 
 from constants.catalog import IngestReviewReason, SourceKind
 from models.base.entity import BaseEntityModel
-from models.mixins.entity import CreatedAtEntityMixin, IdEntityMixin
+from models.mixins.entity import IdEntityMixin, TimestampsEntityMixin
 
 
-class IngestReviewItemEntity(BaseEntityModel, IdEntityMixin, CreatedAtEntityMixin):
+class IngestReviewItemEntity(BaseEntityModel, IdEntityMixin, TimestampsEntityMixin):
     """A review item, as stored."""
 
     fandom_page_id: int | None = None

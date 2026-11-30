@@ -36,6 +36,7 @@ class TestIngestReviewItemDB:
         ).scalar_one()
 
         assert item.created_at == mock_utcnow
+        assert item.updated_at == mock_utcnow
         assert item.fandom_page_id == 2586
         assert item.field == "archetype"
         assert item.page_title == "RX-78-2 Gundam"

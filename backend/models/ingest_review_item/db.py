@@ -7,10 +7,10 @@ from constants.catalog import IngestReviewReason, SourceKind
 from constants.db_types import INGEST_REVIEW_REASON_DB_TYPE, SOURCE_KIND_DB_TYPE
 from db.base_db import BaseDB
 from models.mixins.checks import not_empty, positive
-from models.mixins.db import CreatedAtDB
+from models.mixins.db import TimestampsDB
 
 
-class IngestReviewItemDB(BaseDB, CreatedAtDB):
+class IngestReviewItemDB(BaseDB, TimestampsDB):
     """A value the loader would have had to guess, so it wrote nothing.
 
     Bookkeeping rather than catalog data: each load replaces a page's

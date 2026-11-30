@@ -7,14 +7,14 @@ from factory.alchemy import SQLAlchemyModelFactory
 from factory.declarations import LazyFunction
 
 from _factories.base_meta import BaseMetaFactory
-from _factories.mixins.timestamps import CreatedAtDBMixinFactory
+from _factories.mixins.timestamps import TimestampsDBMixinFactory
 from constants.catalog import IngestReviewReason, SourceKind
 from db.db_session_manager import DBSessionManager
 from models.ingest_review_item.db import IngestReviewItemDB
 
 
 class IngestReviewItemDBFactory(
-    CreatedAtDBMixinFactory,
+    TimestampsDBMixinFactory,
     SQLAlchemyModelFactory,
     metaclass=BaseMetaFactory[IngestReviewItemDB],
 ):
