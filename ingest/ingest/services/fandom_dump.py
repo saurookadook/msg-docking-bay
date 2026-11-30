@@ -20,7 +20,7 @@ from urllib.parse import quote
 import py7zr
 from py7zr.exceptions import Bad7zFile
 
-from ingest.errors import IngestError
+from ingest.errors import FandomDumpError
 
 logger = logging.getLogger(__name__)
 
@@ -31,10 +31,6 @@ MAIN_NAMESPACE: Final = 0
 
 _EXPORT_NS: Final = "{http://www.mediawiki.org/xml/export-0.11/}"
 """The export schema both the 2022 and the 2026 dumps use."""
-
-
-class FandomDumpError(IngestError):
-    """Raised when a dump file cannot be opened or read."""
 
 
 @dataclass(frozen=True)

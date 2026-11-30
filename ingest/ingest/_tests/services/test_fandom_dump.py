@@ -7,10 +7,10 @@ import pytest
 from pytest_mock import MockerFixture
 
 from ingest._tests.dumps import ENTRY_NAME, export, pack_dump, page_xml, saved_pages_xml
+from ingest.errors import FandomDumpError
 from ingest.services.fandom_dump import (
     MAIN_NAMESPACE,
     DumpPage,
-    FandomDumpError,
     open_dump,
     page_url,
 )

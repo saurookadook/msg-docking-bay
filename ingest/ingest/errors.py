@@ -33,6 +33,10 @@ class RunLostError(IngestError):
     """
 
 
+class FandomDumpError(IngestError):
+    """Raised when a Gundam Wiki dump cannot be opened or read."""
+
+
 class InfoboxError(IngestError):
     """Raised when an infobox lacks a field the catalog needs (SOUP-12).
 
