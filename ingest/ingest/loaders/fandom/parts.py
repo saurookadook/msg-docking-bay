@@ -60,7 +60,7 @@ class _PartFacade(Protocol):
         self, *, payload: Mapping[str, Any]
     ) -> _Written: ...
 
-    def get_all_slug_keys(self) -> list[SlugKey]: ...
+    def get_slug_keys(self) -> list[SlugKey]: ...
 
 
 class _ListingFacade(Protocol):
@@ -218,7 +218,7 @@ class PartWriter:
                     pageless.setdefault(slug, part.name)
         plan = plan_slugs(
             {ref.page_id: ref.title for ref in paged.values()},
-            self._parts[kind].get_all_slug_keys(),
+            self._parts[kind].get_slug_keys(),
         )
         by_slug: dict[str, uuid.UUID] = {}
         for page_id, slug in sorted(plan.slugs.items()):

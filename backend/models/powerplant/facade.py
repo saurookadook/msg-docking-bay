@@ -26,7 +26,7 @@ class PowerplantFacade(BaseFacade):
         row = self._upsert_by_page_id(PowerplantDB, payload=payload)
         return PowerplantEntity.model_validate(row)
 
-    def get_all_slug_keys(self) -> list[SlugKey]:
+    def get_slug_keys(self) -> list[SlugKey]:
         """Return each row's ID, page ID and slug, by slug (D2)."""
         return self._get_slug_keys(
             PowerplantDB.id, PowerplantDB.fandom_page_id, PowerplantDB.slug

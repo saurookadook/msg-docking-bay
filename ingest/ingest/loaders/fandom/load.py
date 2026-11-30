@@ -44,8 +44,8 @@ def load_dump(
     write_continuities(context)
     parts = PartWriter(context)
     parts.write_parts()
-    work_keys = WorkFacade(db_session=session).get_all_slug_keys()
-    suit_keys = MobileSuitFacade(db_session=session).get_all_slug_keys()
+    work_keys = WorkFacade(db_session=session).get_slug_keys()
+    suit_keys = MobileSuitFacade(db_session=session).get_slug_keys()
     work_plan = plan_slugs(
         {work.page.page_id: work.page.title for work in scanned.works}, work_keys
     )

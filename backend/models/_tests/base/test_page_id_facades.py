@@ -44,7 +44,7 @@ class PageIdFacade(Protocol):
     """The two methods under test, on any of the six facades."""
 
     def create_or_update_by_page_id(self, *, payload: Mapping[str, Any]) -> Written: ...
-    def get_all_slug_keys(self) -> list[SlugKey]: ...
+    def get_slug_keys(self) -> list[SlugKey]: ...
 
 
 @dataclass(frozen=True)
@@ -91,7 +91,7 @@ class TestCreateOrUpdateByPageId:
         )
 
         assert row.slug == "gundam"
-        assert facade.get_all_slug_keys() == [SlugKey(row.id, 2586, "gundam")]
+        assert facade.get_slug_keys() == [SlugKey(row.id, 2586, "gundam")]
 
     def test_updates_a_renamed_page_in_place(
         self, test_db_session: Session, mock_utcnow: datetime, case: Case
@@ -140,7 +140,7 @@ class TestCreateOrUpdateByPageId:
             )
 
 
-class TestGetAllSlugKeys:
+class TestGetSlugKeys:
     def test_lists_every_row_by_slug(
         self, test_db_session: Session, case: Case
     ) -> None:
@@ -148,7 +148,7 @@ class TestGetAllSlugKeys:
         pageless = case.factory(**case.payload("Beam Saber"), slug="beam-saber")
         test_db_session.flush()
 
-        keys = case.facade(db_session=test_db_session).get_all_slug_keys()
+        keys = case.facade(db_session=test_db_session).get_slug_keys()
 
         assert keys == [
             SlugKey(pageless.id, pageless.fandom_page_id, "beam-saber"),
@@ -158,4 +158,4 @@ class TestGetAllSlugKeys:
     def test_is_empty_for_an_empty_table(
         self, test_db_session: Session, case: Case
     ) -> None:
-        assert case.facade(db_session=test_db_session).get_all_slug_keys() == []
+        assert case.facade(db_session=test_db_session).get_slug_keys() == []

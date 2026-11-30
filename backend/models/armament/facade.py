@@ -26,7 +26,7 @@ class ArmamentFacade(BaseFacade):
         row = self._upsert_by_page_id(ArmamentDB, payload=payload)
         return ArmamentEntity.model_validate(row)
 
-    def get_all_slug_keys(self) -> list[SlugKey]:
+    def get_slug_keys(self) -> list[SlugKey]:
         """Return each row's ID, page ID and slug, by slug (D2)."""
         return self._get_slug_keys(
             ArmamentDB.id, ArmamentDB.fandom_page_id, ArmamentDB.slug
