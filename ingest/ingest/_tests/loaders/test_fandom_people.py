@@ -351,6 +351,46 @@ class TestFailingPeoplePages:
         forces = organization(test_db_session, "earth-federation-forces")
         assert forces.parent_organization_id == federation.id
 
+    def test_writes_no_parent_that_loops_through_a_failed_page(
+        self,
+        test_db_session: Session,
+        load: Load,
+        mocker: MockerFixture,
+    ) -> None:
+        """The failed page keeps its stored parent, the child."""
+        load(
+            with_pages(
+                faction_page(90037, title="Test Wing", fields="|parent=Test Corps"),
+                faction_page(90038, title="Test Corps", fields=""),
+            )
+        )
+        fail_for(
+            mocker,
+            OrganizationFacade,
+            "create_or_update_by_page_id",
+            when=lambda payload: payload["fandom_page_id"] == 90037,
+        )
+
+        load(
+            with_pages(
+                faction_page(90037, title="Test Wing", fields=""),
+                faction_page(90038, title="Test Corps", fields="|parent=Test Wing"),
+            )
+        )
+
+        corps = organization(test_db_session, "test-corps")
+        assert corps.parent_organization_id is None
+        assert (
+            organization(test_db_session, "test-wing").parent_organization_id
+            == corps.id
+        )
+        assert (
+            90038,
+            "parent",
+            IngestReviewReason.PARENT_CYCLE,
+            "Test Wing",
+        ) in review_items(test_db_session)
+
     def test_lists_a_designer_it_cannot_write(
         self,
         test_db_session: Session,

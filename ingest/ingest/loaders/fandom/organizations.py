@@ -3,7 +3,8 @@
 Each page commits on its own, with its appearances and old slugs. The
 pages are written parents first, so each row's parent is written
 before it and its ID is known. A parent that is no organization page,
-or a chain of parents that loops, is listed and left unwritten.
+or a chain of parents that loops, is listed and left unwritten; so is
+one that would loop through a row a failed page left as it was.
 """
 
 from typing import TYPE_CHECKING
@@ -46,15 +47,30 @@ def write_organizations(
         page_items = items[page.page_id]
         before = context.organization_ids.get(page.page_id)
         parent = parents.get(page.page_id)
+        parent_id = context.organization_ids.get(parent) if parent else None
+        if (
+            before is not None
+            and parent_id is not None
+            and before in facade.get_lineage_ids(parent_id)
+        ):
+            # NOTE: a page that failed keeps its stored parent, which
+            # this dump's parents never show, so the stored rows are
+            # checked too: this one would close a loop through them.
+            page_items.append(
+                item(
+                    IngestReviewReason.PARENT_CYCLE,
+                    field_name=FIELD_NAME,
+                    value=infobox.parent or "",
+                )
+            )
+            parent_id = None
         try:
             row = facade.create_or_update_by_page_id(
                 payload={
                     "fandom_page_id": page.page_id,
                     "fandom_page_title": page.title,
                     "name": infobox.name,
-                    "parent_organization_id": (
-                        context.organization_ids.get(parent) if parent else None
-                    ),
+                    "parent_organization_id": parent_id,
                     "slug": slug,
                 }
             )
