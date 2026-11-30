@@ -9,7 +9,7 @@ import uuid
 from collections.abc import Mapping
 from typing import Any
 
-from sqlalchemy import delete, exists, select
+from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
 from models.base.facade import BaseFacade
@@ -121,16 +121,11 @@ class MobileSuitPilotFacade(BaseFacade):
         when it already has a work-specific link this writes nothing
         and returns ``None``. The payload holds no ``work_id``.
         """
-        known = self.db_session.scalar(
-            select(
-                exists().where(
-                    MobileSuitPilotDB.character_id == payload["character_id"],
-                    MobileSuitPilotDB.mobile_suit_id == payload["mobile_suit_id"],
-                    MobileSuitPilotDB.work_id.is_not(None),
-                )
-            )
-        )
-        if known:
+        if self._has_known_work(
+            MobileSuitPilotDB.work_id,
+            MobileSuitPilotDB.character_id == payload["character_id"],
+            MobileSuitPilotDB.mobile_suit_id == payload["mobile_suit_id"],
+        ):
             return None
         return self.create_or_update(payload={**payload, "work_id": None})
 
@@ -139,18 +134,12 @@ class MobileSuitPilotFacade(BaseFacade):
     ) -> int:
         """Delete a pair's "work unknown" link; return how many went.
 
-        A pair is either work-unknown or work-specific, never both: the
-        read API's "work not recorded" group relies on it. The key
-        allows a null-work row beside specific ones, so a loader that
-        writes a specific link calls this in the same transaction.
+        A loader that writes a work-specific link calls this in the
+        same transaction, so the pair is never both.
         """
-        deleted = self.db_session.scalars(
-            delete(MobileSuitPilotDB)
-            .where(
-                MobileSuitPilotDB.character_id == character_id,
-                MobileSuitPilotDB.mobile_suit_id == mobile_suit_id,
-                MobileSuitPilotDB.work_id.is_(None),
-            )
-            .returning(MobileSuitPilotDB.id)
-        ).all()
-        return len(deleted)
+        return self._delete_unknown_work(
+            MobileSuitPilotDB,
+            MobileSuitPilotDB.work_id,
+            MobileSuitPilotDB.character_id == character_id,
+            MobileSuitPilotDB.mobile_suit_id == mobile_suit_id,
+        )

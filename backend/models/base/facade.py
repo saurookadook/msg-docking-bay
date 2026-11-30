@@ -10,6 +10,8 @@ from sqlalchemy import (
     Select,
     SQLColumnExpression,
     case,
+    delete,
+    exists,
     func,
     or_,
     select,
@@ -223,6 +225,37 @@ class BaseFacade:
         if payload.get("fandom_page_id") is None:
             raise ValueError("A page-ID upsert needs a non-null fandom_page_id")
         return self._upsert(model, payload=payload, conflict_columns=["fandom_page_id"])
+
+    def _has_known_work(
+        self,
+        work_id: SQLColumnExpression[uuid.UUID | None],
+        *link: ColumnElement[bool],
+    ) -> bool:
+        """Whether a link already has a work-specific row.
+
+        ``link`` picks the link's rows: every key column but the work.
+        """
+        return bool(
+            self.db_session.scalar(select(exists().where(*link, work_id.is_not(None))))
+        )
+
+    def _delete_unknown_work(
+        self,
+        model: type[RootDB],
+        work_id: SQLColumnExpression[uuid.UUID | None],
+        *link: ColumnElement[bool],
+    ) -> int:
+        """Delete a link's "work unknown" row; return how many went.
+
+        A link is either work-unknown or work-specific, never both: the
+        read API's "work not recorded" group relies on it. The key
+        allows a null-work row beside specific ones, so a loader that
+        writes a specific row calls this in the same transaction.
+        """
+        deleted = self.db_session.execute(
+            delete(model).where(*link, work_id.is_(None)).returning(work_id)
+        ).all()
+        return len(deleted)
 
     def _upsert_slug_redirect[E: BaseEntityModel](
         self,

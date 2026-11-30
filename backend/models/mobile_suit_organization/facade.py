@@ -9,7 +9,7 @@ import uuid
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from sqlalchemy import ColumnElement, delete, exists, select
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.orm import joinedload
 
 from constants.catalog import MobileSuitOrganizationRole
@@ -127,19 +127,12 @@ class MobileSuitOrganizationFacade(BaseFacade):
         have a work-specific row, this writes nothing and returns
         ``None``. The payload holds no ``work_id``.
         """
-        known = self.db_session.scalar(
-            select(
-                exists().where(
-                    MobileSuitOrganizationDB.mobile_suit_id
-                    == payload["mobile_suit_id"],
-                    MobileSuitOrganizationDB.organization_id
-                    == payload["organization_id"],
-                    MobileSuitOrganizationDB.role == payload["role"],
-                    MobileSuitOrganizationDB.work_id.is_not(None),
-                )
-            )
-        )
-        if known:
+        if self._has_known_work(
+            MobileSuitOrganizationDB.work_id,
+            MobileSuitOrganizationDB.mobile_suit_id == payload["mobile_suit_id"],
+            MobileSuitOrganizationDB.organization_id == payload["organization_id"],
+            MobileSuitOrganizationDB.role == payload["role"],
+        ):
             return None
         return self.create_or_update(payload={**payload, "work_id": None})
 
@@ -152,18 +145,13 @@ class MobileSuitOrganizationFacade(BaseFacade):
     ) -> int:
         """Delete a link's "work unknown" row; return how many went.
 
-        As with pilots: a suit, organization and role are either
-        work-unknown or work-specific, never both, so a loader that
-        writes a specific link calls this in the same transaction.
+        As with pilots: a loader that writes a work-specific row calls
+        this in the same transaction, so the link is never both.
         """
-        deleted = self.db_session.scalars(
-            delete(MobileSuitOrganizationDB)
-            .where(
-                MobileSuitOrganizationDB.mobile_suit_id == mobile_suit_id,
-                MobileSuitOrganizationDB.organization_id == organization_id,
-                MobileSuitOrganizationDB.role == role,
-                MobileSuitOrganizationDB.work_id.is_(None),
-            )
-            .returning(MobileSuitOrganizationDB.id)
-        ).all()
-        return len(deleted)
+        return self._delete_unknown_work(
+            MobileSuitOrganizationDB,
+            MobileSuitOrganizationDB.work_id,
+            MobileSuitOrganizationDB.mobile_suit_id == mobile_suit_id,
+            MobileSuitOrganizationDB.organization_id == organization_id,
+            MobileSuitOrganizationDB.role == role,
+        )
