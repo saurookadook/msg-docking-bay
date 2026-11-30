@@ -64,8 +64,8 @@ class IngestReviewItemFacade(BaseFacade):
             {**item, "fandom_page_id": fandom_page_id, "source_kind": source_kind}
             for item in items
         ]
-        # Rows as parameters, not ``.values()``: only the executemany
-        # form can return them in the order they were given.
+        # NOTE: rows as parameters, not ``.values()``: only the
+        # executemany form can return them in the order they were given.
         written = self.db_session.scalars(
             insert(IngestReviewItemDB)
             .on_conflict_do_nothing(constraint="ingest_review_items_item_key")

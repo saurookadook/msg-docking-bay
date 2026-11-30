@@ -46,8 +46,9 @@ def upgrade() -> None:
     ingest_review_reason = create_pg_enum(
         "ingest_review_reason", INGEST_REVIEW_REASON_VALUES
     )
-    # ``source_kind`` belongs to the sources migration (f284c22290a9),
-    # which creates and drops it; this one only references it.
+    # NOTE: ``source_kind`` belongs to the sources migration
+    # (f284c22290a9), which creates and drops it; this one only
+    # references it, so downgrade() leaves it in place.
     source_kind = existing_pg_enum("source_kind", SOURCE_KIND_VALUES)
     op.create_table(
         "ingest_review_items",
@@ -61,6 +62,8 @@ def upgrade() -> None:
         # Not a foreign key: the page may have no catalog row at all.
         sa.Column("fandom_page_id", sa.Integer(), nullable=True),
         sa.Column("field", sa.TEXT(), nullable=False),
+        # Null for a site-wide item, which has no page; its not-empty
+        # check below applies only to a title that is present.
         sa.Column("page_title", sa.TEXT(), nullable=True),
         sa.Column("reason", ingest_review_reason, nullable=False),
         sa.Column("source_kind", source_kind, nullable=False),

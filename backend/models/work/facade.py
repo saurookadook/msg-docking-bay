@@ -143,6 +143,10 @@ class WorkFacade(BaseFacade):
         """Upsert on the Gundam Wiki page ID (D2, SQLA-25).
 
         A renamed page updates its row in place, slug and all.
+
+        Raises:
+            ValueError: The payload has no ``fandom_page_id``, or a
+                key that is not a column (SQLA-26).
         """
         row = self._upsert_by_page_id(WorkDB, payload=payload)
         return WorkEntity.model_validate(row)

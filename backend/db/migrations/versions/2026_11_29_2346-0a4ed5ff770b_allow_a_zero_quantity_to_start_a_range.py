@@ -23,6 +23,9 @@ TABLES: Final = ("spec_sheet_armaments", "spec_sheet_powerplants")
 UNLESS_RANGE: Final = (
     "quantity_min > 0 OR (quantity_min = 0 AND COALESCE(quantity_max, 0) > 0)"
 )
+"""The new rule, as ``positive_unless_range`` builds it: a low end
+above zero, or zero with a high end above it. ``COALESCE`` makes a
+zero with no high end fail, since a CHECK lets NULL through."""
 
 
 def upgrade() -> None:
@@ -44,7 +47,8 @@ def downgrade() -> None:
     Fails while a listing still starts a range at zero: the older check
     refuses those rows, and dropping their counts would lose data.
     """
-    for table in TABLES:
+    # The exact reverse of upgrade() (ALEM-8): last table first.
+    for table in reversed(TABLES):
         op.drop_constraint(
             op.f(f"ck_{table}_quantity_min_positive_unless_range"),
             table,
