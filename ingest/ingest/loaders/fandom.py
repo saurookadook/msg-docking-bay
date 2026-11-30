@@ -16,9 +16,10 @@ import logging
 import uuid
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field, replace
 from datetime import datetime
-from typing import Any, Final
+from typing import Any, Final, Literal, assert_never
 
 from sqlalchemy.orm import Session
 
@@ -60,9 +61,14 @@ NOTE_MAX_LENGTH: Final = 200
 """The longest part note kept (decision 12); the wiki's longest is 57
 characters, so a longer one is a parse gone wrong."""
 
-PART_KINDS: Final = ("armament", "equipment", "material", "powerplant")
+type PartKind = Literal["armament", "equipment", "material", "powerplant"]
 
-type PartKind = str
+PART_KINDS: Final[tuple[PartKind, ...]] = (
+    "armament",
+    "equipment",
+    "material",
+    "powerplant",
+)
 type ReviewItem = dict[str, Any]
 type PartFacade = ArmamentFacade | EquipmentFacade | MaterialFacade | PowerplantFacade
 
@@ -102,24 +108,34 @@ class _Loader:
         scanned: ScannedDump,
         retrieved_at: datetime,
     ) -> None:
-        self.session = session
-        self.stats = stats
-        self.scanned = scanned
-        self.retrieved_at = retrieved_at
-        self.report = LoadReport()
-        self.reviews = IngestReviewItemFacade(db_session=session)
-        self.suits = MobileSuitFacade(db_session=session)
-        self.works = WorkFacade(db_session=session)
+        self.session: Session = session
+        self.stats: RunStats = stats
+        self.scanned: ScannedDump = scanned
+        self.retrieved_at: datetime = retrieved_at
+        self.report: LoadReport = LoadReport()
+        self.reviews: IngestReviewItemFacade = IngestReviewItemFacade(
+            db_session=session
+        )
+        self.suits: MobileSuitFacade = MobileSuitFacade(db_session=session)
+        self.works: WorkFacade = WorkFacade(db_session=session)
         self.part_facades: dict[PartKind, PartFacade] = {
             "armament": ArmamentFacade(db_session=session),
             "equipment": EquipmentFacade(db_session=session),
             "material": MaterialFacade(db_session=session),
             "powerplant": PowerplantFacade(db_session=session),
         }
-        self.armament_listings = SpecSheetArmamentFacade(db_session=session)
-        self.equipment_listings = SpecSheetEquipmentFacade(db_session=session)
-        self.material_listings = SpecSheetMaterialFacade(db_session=session)
-        self.powerplant_listings = SpecSheetPowerplantFacade(db_session=session)
+        self.armament_listings: SpecSheetArmamentFacade = SpecSheetArmamentFacade(
+            db_session=session
+        )
+        self.equipment_listings: SpecSheetEquipmentFacade = SpecSheetEquipmentFacade(
+            db_session=session
+        )
+        self.material_listings: SpecSheetMaterialFacade = SpecSheetMaterialFacade(
+            db_session=session
+        )
+        self.powerplant_listings: SpecSheetPowerplantFacade = SpecSheetPowerplantFacade(
+            db_session=session
+        )
         self.site_items: list[ReviewItem] = []
         self.source_ids: dict[int, uuid.UUID] = {}
         self.continuity_ids: dict[str, uuid.UUID] = {}
@@ -151,7 +167,7 @@ class _Loader:
         self._write_invalid_pages()
         self._write_works(work_plan, work_keys, work_redirects, duplicates)
         self._write_suits(suit_plan, suit_keys, suit_redirects)
-        self._count_gone(work_keys, suit_keys)
+        self._count_gone(work_keys=work_keys, suit_keys=suit_keys)
         return self.report
 
     # ----- shared rows
@@ -200,7 +216,9 @@ class _Loader:
             if (parent := parent_era(era)) is not None:
                 spellings.setdefault(_era_slug(parent), Counter())[parent] += 0
         for era in sorted(unmapped):
-            self.site_items.append(_item(IngestReviewReason.UNMAPPED_TITLE, "era", era))
+            self.site_items.append(
+                _item(IngestReviewReason.UNMAPPED_TITLE, field_name="era", value=era)
+            )
         names = {
             slug: min(counts, key=lambda name: (-counts[name], name))
             for slug, counts in spellings.items()
@@ -263,7 +281,11 @@ class _Loader:
                     by_slug[slugify(ref.title) or slug] = part_id
             for page_id in plan.unmapped:
                 self.site_items.append(
-                    _item(IngestReviewReason.UNMAPPED_TITLE, kind, paged[page_id].title)
+                    _item(
+                        IngestReviewReason.UNMAPPED_TITLE,
+                        field_name=kind,
+                        value=paged[page_id].title,
+                    )
                 )
             for slug, name in sorted(pageless.items()):
                 if slug in by_slug:
@@ -298,7 +320,9 @@ class _Loader:
             # summary alone, as on a page's own page_failed item.
             self.site_items.append(
                 {
-                    **_item(IngestReviewReason.PAGE_FAILED, kind, summary),
+                    **_item(
+                        IngestReviewReason.PAGE_FAILED, field_name=kind, value=summary
+                    ),
                     "page_title": name,
                 }
             )
@@ -315,7 +339,11 @@ class _Loader:
         duplicates = {name for name, count in counts.items() if count > 1}
         for name in sorted(duplicates):
             self.site_items.append(
-                _item(IngestReviewReason.DUPLICATE_SHORT_NAME, "shortname", name)
+                _item(
+                    IngestReviewReason.DUPLICATE_SHORT_NAME,
+                    field_name="shortname",
+                    value=name,
+                )
             )
         return duplicates
 
@@ -323,7 +351,11 @@ class _Loader:
         for invalid in self.scanned.invalid:
             self.stats.error_count += 1
             items = [
-                _item(IngestReviewReason.MISSING_REQUIRED, name, invalid.page.title)
+                _item(
+                    IngestReviewReason.MISSING_REQUIRED,
+                    field_name=name,
+                    value=invalid.page.title,
+                )
                 for name in invalid.error.missing
             ]
             self._replace_items(invalid.page.page_id, invalid.page.title, items)
@@ -336,7 +368,7 @@ class _Loader:
         plan: SlugPlan,
         keys: Sequence[SlugKey],
         redirects: Mapping[int, Sequence[str]],
-        duplicates: set[str],
+        duplicates: AbstractSet[str],
     ) -> None:
         self.work_ids = {
             key.fandom_page_id: key.id for key in keys if key.fandom_page_id
@@ -461,7 +493,7 @@ class _Loader:
             self.stats.rows_written += 1
         # Parts belong to the base sheet: the infobox lists one set.
         self._write_listings(unit, sheet_ids[0], items)
-        self._write_appearances(unit, suit_id, source_id, items)
+        self._write_appearances(unit, suit_id=suit_id, source_id=source_id, items=items)
         for old_slug in redirects.get(page.page_id, ()):
             self.suits.create_or_update_slug_redirect(
                 payload={"mobile_suit_id": suit_id, "old_slug": old_slug}
@@ -482,21 +514,38 @@ class _Loader:
         for kind, slot, part in tagged:
             part_id = self.part_ids.get((kind, self._part_key(part)))
             if part_id is None:
-                items.append(_item(IngestReviewReason.UNMAPPED_TITLE, kind, part.name))
+                items.append(
+                    _item(
+                        IngestReviewReason.UNMAPPED_TITLE,
+                        field_name=kind,
+                        value=part.name,
+                    )
+                )
                 continue
             key = (kind, part_id, slot)
-            listings[key] = _merge(listings[key], part) if key in listings else part
+            listings[key] = (
+                _merge(first=listings[key], second=part) if key in listings else part
+            )
         for (kind, part_id, slot), part in listings.items():
             note = part.note
             if note is not None and len(note) > NOTE_MAX_LENGTH:
-                items.append(_item(IngestReviewReason.NOTE_TOO_LONG, kind, note))
+                items.append(
+                    _item(IngestReviewReason.NOTE_TOO_LONG, field_name=kind, value=note)
+                )
                 note = None
-            self._write_listing(kind, part_id, slot, sheet_id, replace(part, note=note))
+            self._write_listing(
+                kind,
+                part_id=part_id,
+                slot=slot,
+                sheet_id=sheet_id,
+                part=replace(part, note=note),
+            )
             self.stats.rows_written += 1
 
     def _write_listing(
         self,
         kind: PartKind,
+        *,
         part_id: uuid.UUID,
         slot: str,
         sheet_id: uuid.UUID,
@@ -533,14 +582,17 @@ class _Loader:
                         "material_use": MaterialUse(slot),
                     }
                 )
-            case _:
+            case "powerplant":
                 self.powerplant_listings.create_or_update(
                     payload={**counted, "powerplant_id": part_id}
                 )
+            case _:
+                assert_never(kind)
 
     def _write_appearances(
         self,
         unit: UnitPage,
+        *,
         suit_id: uuid.UUID,
         source_id: uuid.UUID,
         items: list[ReviewItem],
@@ -553,14 +605,18 @@ class _Loader:
             if work_id is None:
                 items.append(
                     _item(
-                        IngestReviewReason.UNRESOLVED_NAME, "series", appearance.title
+                        IngestReviewReason.UNRESOLVED_NAME,
+                        field_name="series",
+                        value=appearance.title,
                     )
                 )
                 continue
             if work_id in seen:
                 continue
             seen.add(work_id)
-            first, last = _episodes(appearance.first_episode, appearance.last_episode)
+            first, last = _episodes(
+                first=appearance.first_episode, last=appearance.last_episode
+            )
             self.suits.create_or_update_appearance(
                 payload={
                     "first_episode": first,
@@ -587,7 +643,11 @@ class _Loader:
             main = self._suit_id(infobox.tabs[0])
             if main is None:
                 items.append(
-                    _item(IngestReviewReason.UNRESOLVED_NAME, "tabs", infobox.tabs[0])
+                    _item(
+                        IngestReviewReason.UNRESOLVED_NAME,
+                        field_name="tabs",
+                        value=infobox.tabs[0],
+                    )
                 )
             elif main != suit_id:
                 edges[(MobileSuitRelationType.ALTERNATE_VERSION_OF, main)] = None
@@ -597,8 +657,8 @@ class _Loader:
                 items.append(
                     _item(
                         IngestReviewReason.COMPONENT_ARCHETYPE,
-                        "archetype",
-                        archetype.name,
+                        field_name="archetype",
+                        value=archetype.name,
                     )
                 )
                 continue
@@ -606,7 +666,9 @@ class _Loader:
             if target is None:
                 items.append(
                     _item(
-                        IngestReviewReason.UNRESOLVED_NAME, "archetype", archetype.name
+                        IngestReviewReason.UNRESOLVED_NAME,
+                        field_name="archetype",
+                        value=archetype.name,
                     )
                 )
             elif target != suit_id:
@@ -643,7 +705,11 @@ class _Loader:
         from_wiki = plan_redirect_slugs(self.scanned.redirects_to(plan.slugs), current)
         for title in from_wiki.ambiguous:
             self.site_items.append(
-                _item(IngestReviewReason.AMBIGUOUS_REDIRECT, "redirect", title)
+                _item(
+                    IngestReviewReason.AMBIGUOUS_REDIRECT,
+                    field_name="redirect",
+                    value=title,
+                )
             )
         clashes = {
             slug
@@ -652,7 +718,11 @@ class _Loader:
         }
         for slug in sorted(clashes):
             self.site_items.append(
-                _item(IngestReviewReason.AMBIGUOUS_REDIRECT, "redirect", slug)
+                _item(
+                    IngestReviewReason.AMBIGUOUS_REDIRECT,
+                    field_name="redirect",
+                    value=slug,
+                )
             )
         by_page: dict[int, list[str]] = {}
         for old_slug, page_id in sorted(
@@ -682,7 +752,9 @@ class _Loader:
         return self.suit_ids.get(ref.page_id) if ref else None
 
     def _skip_unmapped(self, page: PageMeta) -> None:
-        item = _item(IngestReviewReason.UNMAPPED_TITLE, "title", page.title)
+        item = _item(
+            IngestReviewReason.UNMAPPED_TITLE, field_name="title", value=page.title
+        )
         self._replace_items(page.page_id, page.title, [item])
         self.session.commit()
 
@@ -701,7 +773,7 @@ class _Loader:
             summary,
         )
         self.stats.error_count += 1
-        item = _item(IngestReviewReason.PAGE_FAILED, "page", summary)
+        item = _item(IngestReviewReason.PAGE_FAILED, field_name="page", value=summary)
         self._replace_items(page.page_id, page.title, [item])
         self.session.commit()
 
@@ -717,7 +789,7 @@ class _Loader:
         self.report.review_items.update(row.reason for row in written)
 
     def _count_gone(
-        self, work_keys: Sequence[SlugKey], suit_keys: Sequence[SlugKey]
+        self, *, work_keys: Sequence[SlugKey], suit_keys: Sequence[SlugKey]
     ) -> None:
         loaded_works = {work.page.page_id for work in self.scanned.works}
         loaded_units = {unit.page.page_id for unit in self.scanned.units}
@@ -753,11 +825,13 @@ def _parts_of(unit: UnitPage, kind: PartKind) -> list[Part]:
             return [part for _, part in parts.equipment]
         case "material":
             return [part for _, part in parts.materials]
-        case _:
+        case "powerplant":
             return list(parts.powerplants)
+        case _:
+            assert_never(kind)
 
 
-def _merge(first: Part, second: Part) -> Part:
+def _merge(*, first: Part, second: Part) -> Part:
     """Merge a part listed twice in one slot (risk: duplicates).
 
     Counts add up when both are given; otherwise the count is unknown.
@@ -776,7 +850,7 @@ def _merge(first: Part, second: Part) -> Part:
     )
 
 
-def _episodes(first: int | None, last: int | None) -> tuple[int | None, int | None]:
+def _episodes(*, first: int | None, last: int | None) -> tuple[int | None, int | None]:
     """Drop a last episode the table's checks would refuse.
 
     The parser already gives no episode below 1.
@@ -786,5 +860,5 @@ def _episodes(first: int | None, last: int | None) -> tuple[int | None, int | No
     return first, last
 
 
-def _item(reason: IngestReviewReason, field_name: str, value: str) -> ReviewItem:
+def _item(reason: IngestReviewReason, *, field_name: str, value: str) -> ReviewItem:
     return {"field": field_name, "reason": reason, "value": value}

@@ -14,7 +14,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from enum import StrEnum
-from typing import Final
+from typing import Final, assert_never
 
 from mwparserfromhell.wikicode import Wikicode
 
@@ -123,6 +123,8 @@ class Lineage(StrEnum):
                 return MobileSuitRelationType.DEVELOPED_FROM
             case Lineage.COMPONENT:
                 return None
+            case _:
+                assert_never(self)
 
 
 @dataclass(frozen=True)

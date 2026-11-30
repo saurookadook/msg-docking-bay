@@ -28,6 +28,11 @@ omit = [
     "conftest.py",
 ]
 
+[tool.coverage.report]
+# A ``match`` ends in ``assert_never`` (PY-45), which the type checker
+# proves unreachable.
+exclude_also = ["assert_never\\("]
+
 [tool.ruff]
 line-length = 88                 # formatter width, inside PEP 8's 99-column allowance
 # The backend's packages are this project's own code too, so they sort as
