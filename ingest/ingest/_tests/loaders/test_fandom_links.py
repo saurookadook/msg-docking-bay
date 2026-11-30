@@ -10,6 +10,7 @@ from ingest._tests.loaders.support import (
     fail_for,
     fresh,
     review_items,
+    suit,
     unit_page,
     with_pages,
 )
@@ -349,15 +350,7 @@ class TestFailingLinks:
         assert not {
             link for link in pilots(test_db_session) if link[0] == "rx-78-7-test-gundam"
         }
-        assert (
-            fresh(test_db_session)
-            .scalars(
-                select(MobileSuitDB.slug).where(
-                    MobileSuitDB.slug == "rx-78-7-test-gundam"
-                )
-            )
-            .one()
-        )
+        assert suit(test_db_session, "rx-78-7-test-gundam")
         assert (
             TEST_SUIT_ID,
             "page",

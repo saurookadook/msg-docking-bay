@@ -6,7 +6,7 @@ The fixtures that load a dump are in this folder's ``conftest.py``.
 import re
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 
 from sqlalchemy import func, inspect, select
 
@@ -126,12 +126,17 @@ def fresh(session: Session) -> Session:
     return session
 
 
-def suit(session: Session, slug: str) -> MobileSuitDB:
+def by_slug[T: RootDB](session: Session, model: type[T], slug: str) -> T:
+    """Read the one row with a slug, as the loads left it."""
     return (
         fresh(session)
-        .scalars(select(MobileSuitDB).where(MobileSuitDB.slug == slug))
+        .scalars(select(model).where(model.__table__.c.slug == slug))
         .one()
     )
+
+
+def suit(session: Session, slug: str) -> MobileSuitDB:
+    return by_slug(session, MobileSuitDB, slug)
 
 
 def count(session: Session, model: type[RootDB]) -> int:
@@ -159,45 +164,42 @@ def relations(session: Session) -> set[tuple[str, MobileSuitRelationType, str]]:
     }
 
 
+TIMESTAMPED: Final = (
+    ArmamentDB,
+    CharacterDB,
+    ContinuityDB,
+    MechanicalDesignerDB,
+    MobileSuitDB,
+    OrganizationDB,
+    SourceDB,
+    SpecSheetDB,
+    WorkDB,
+)
+"""The tables a snapshot counts and reads ``updated_at`` from."""
+_UNSTAMPED: Final = (
+    CharacterAppearanceDB,
+    CharacterSlugRedirectDB,
+    IngestReviewItemDB,
+    MobileSuitAppearanceDB,
+    MobileSuitRelationDB,
+    MobileSuitSlugRedirectDB,
+    OrganizationAppearanceDB,
+    PowerplantDB,
+    SpecSheetArmamentDB,
+    WorkShortNameDB,
+    WorkSlugRedirectDB,
+)
+"""The tables a snapshot only counts."""
+
+
 def snapshot(session: Session) -> dict[str, object]:
     """Every count, and when each timestamped table last changed."""
     fresh(session)
-    counted = (
-        ArmamentDB,
-        CharacterAppearanceDB,
-        CharacterDB,
-        CharacterSlugRedirectDB,
-        ContinuityDB,
-        IngestReviewItemDB,
-        MechanicalDesignerDB,
-        MobileSuitAppearanceDB,
-        MobileSuitDB,
-        MobileSuitRelationDB,
-        MobileSuitSlugRedirectDB,
-        OrganizationAppearanceDB,
-        OrganizationDB,
-        PowerplantDB,
-        SourceDB,
-        SpecSheetArmamentDB,
-        SpecSheetDB,
-        WorkDB,
-        WorkShortNameDB,
-        WorkSlugRedirectDB,
-    )
     state: dict[str, object] = {
-        model.__tablename__: count(session, model) for model in counted
+        model.__tablename__: count(session, model)
+        for model in (*TIMESTAMPED, *_UNSTAMPED)
     }
-    for model in (
-        ArmamentDB,
-        CharacterDB,
-        ContinuityDB,
-        MechanicalDesignerDB,
-        MobileSuitDB,
-        OrganizationDB,
-        SourceDB,
-        SpecSheetDB,
-        WorkDB,
-    ):
+    for model in TIMESTAMPED:
         state[f"{model.__tablename__}.updated_at"] = session.scalar(
             select(func.max(model.updated_at))
         )

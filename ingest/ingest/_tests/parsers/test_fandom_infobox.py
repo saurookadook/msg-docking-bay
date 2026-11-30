@@ -1,5 +1,6 @@
 """Parser tests against real saved pages (SOUP-14); see ``dumps``."""
 
+from collections.abc import Callable
 from datetime import date
 
 import pytest
@@ -44,28 +45,27 @@ ZETA = "\N{GREEK CAPITAL LETTER ZETA}"
 TURN_A = "\N{FOR ALL}"
 
 
-def unit(title: str) -> MobileWeaponInfobox:
-    infobox = parse_mobile_weapon(title=title, text=saved_page_text(title))
+def parsed[T](parse: Callable[..., T | None], title: str) -> T:
+    """Parse a saved page's infobox, which must be there."""
+    infobox = parse(title=title, text=saved_page_text(title))
     assert infobox is not None
     return infobox
+
+
+def unit(title: str) -> MobileWeaponInfobox:
+    return parsed(parse_mobile_weapon, title)
 
 
 def character(title: str) -> CharacterInfobox:
-    infobox = parse_character(title=title, text=saved_page_text(title))
-    assert infobox is not None
-    return infobox
+    return parsed(parse_character, title)
 
 
 def faction(title: str) -> FactionInfobox:
-    infobox = parse_faction(title=title, text=saved_page_text(title))
-    assert infobox is not None
-    return infobox
+    return parsed(parse_faction, title)
 
 
 def series(title: str) -> SeriesInfobox:
-    infobox = parse_series(title=title, text=saved_page_text(title))
-    assert infobox is not None
-    return infobox
+    return parsed(parse_series, title)
 
 
 class TestRX782Gundam:

@@ -9,6 +9,7 @@ from constants.catalog import IngestReviewReason
 from ingest._tests.dumps import page_xml
 from ingest._tests.loaders.support import (
     Load,
+    by_slug,
     fail_for,
     fresh,
     infobox_page,
@@ -57,19 +58,11 @@ ORGANIZATION_SLUGS = {
 
 
 def character(session: Session, slug: str) -> CharacterDB:
-    return (
-        fresh(session)
-        .scalars(select(CharacterDB).where(CharacterDB.slug == slug))
-        .one()
-    )
+    return by_slug(session, CharacterDB, slug)
 
 
 def organization(session: Session, slug: str) -> OrganizationDB:
-    return (
-        fresh(session)
-        .scalars(select(OrganizationDB).where(OrganizationDB.slug == slug))
-        .one()
-    )
+    return by_slug(session, OrganizationDB, slug)
 
 
 def designers(session: Session) -> dict[str, int | None]:
