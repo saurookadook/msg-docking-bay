@@ -337,6 +337,8 @@ class TestFailingLinks:
         load: Load,
         mocker: MockerFixture,
     ) -> None:
+        """Two pages fail: the test suit and the saved RX-78-2, whose
+        pilots are tagged too."""
         fail_for(
             mocker,
             MobileSuitPilotFacade,

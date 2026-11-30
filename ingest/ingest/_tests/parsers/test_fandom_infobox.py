@@ -428,6 +428,8 @@ class TestCharacters:
         ) == CharacterInfobox(appearances=(), name="Char Aznable (GQ)", name_ja=None)
 
     def test_reads_an_unnamed_character(self) -> None:
+        """The saved series title spells its apostrophe as an acute
+        accent (U+00B4), so the expected title keeps it."""
         silver_fox = character("Silver Fox")
 
         assert silver_fox.name == "Silver Fox"
@@ -453,6 +455,8 @@ class TestFactions:
         assert forces.appearances[0].title == "Mobile Suit Gundam"
 
     def test_reads_a_faction_with_no_parent(self) -> None:
+        """Zeonic's only ``series`` is the manga *Developers: Mobile
+        Suit Gundam Before One Year War*, title colon and all."""
         assert faction("Zeonic") == FactionInfobox(
             appearances=(
                 Appearance(

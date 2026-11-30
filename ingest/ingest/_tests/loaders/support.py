@@ -203,8 +203,8 @@ def snapshot(session: Session) -> dict[str, object]:
         state[f"{model.__tablename__}.updated_at"] = session.scalar(
             select(func.max(model.updated_at))
         )
-    # Links have no updated_at, and the test's now() never moves: a
-    # link deleted and written again shows only as a new ID.
+    # NOTE: links have no updated_at, and the test's now() never
+    # moves: a link deleted and written again shows only as a new ID.
     for link in (MobileSuitDesignerDB, MobileSuitOrganizationDB, MobileSuitPilotDB):
         keys = select(*inspect(link).primary_key)
         state[f"{link.__tablename__}.keys"] = frozenset(
