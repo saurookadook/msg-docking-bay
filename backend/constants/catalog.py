@@ -175,6 +175,12 @@ class IngestReviewReason(StrEnum):
     """An infobox without a field the catalog cannot do without."""
     PAGE_FAILED = "page_failed"
     """A page whose writes failed and were rolled back."""
+    UNEXPECTED_KIND = "unexpected_kind"
+    """A name whose page is the wrong kind for its field: a character
+    named as a manufacturer, say."""
+    MISSING_APPEARANCE = "missing_appearance"
+    """A link's work in which one side has no appearance, so the link
+    is kept with its work unknown."""
 
 
 class LicenseDetails(NamedTuple):

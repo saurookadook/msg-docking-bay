@@ -36,3 +36,60 @@ def existing_pg_enum(name: str, values: Sequence[str]) -> sa.Enum:
     """
     enum_type: sa.Enum = postgresql.ENUM(*values, name=name, create_type=False)
     return enum_type
+
+
+def add_pg_enum_values(name: str, values: Sequence[str]) -> None:
+    """Add values to an existing enum type, each committed (ALEM-11).
+
+    PostgreSQL cannot use a new value until the transaction that added
+    it commits, so each ``ADD VALUE`` runs in an autocommit block.
+    ``IF NOT EXISTS`` makes a rerun safe.
+    """
+    with op.get_context().autocommit_block():
+        for value in values:
+            op.execute(
+                sa.text(
+                    f"ALTER TYPE {_identifier(name)} "
+                    f"ADD VALUE IF NOT EXISTS {_literal(value)}"
+                )
+            )
+
+
+def replace_pg_enum(
+    name: str, values: Sequence[str], *, columns: Sequence[tuple[str, str]]
+) -> None:
+    """Rebuild an enum type with only ``values`` (ALEM-11).
+
+    PostgreSQL cannot drop an enum value, so the type is renamed, made
+    again, and each ``(table, column)`` cast to it through text. Every
+    row must already hold one of ``values``; the cast fails otherwise.
+    """
+    old_name = f"{name}_old"
+    op.execute(
+        sa.text(f"ALTER TYPE {_identifier(name)} RENAME TO {_identifier(old_name)}")
+    )
+    create_pg_enum(name, values)
+    for table, column in columns:
+        op.execute(
+            sa.text(
+                f"ALTER TABLE {_identifier(table)} "
+                f"ALTER COLUMN {_identifier(column)} TYPE {_identifier(name)} "
+                f"USING {_identifier(column)}::text::{_identifier(name)}"
+            )
+        )
+    op.execute(sa.text(f"DROP TYPE {_identifier(old_name)}"))
+
+
+def _identifier(name: str) -> str:
+    """Quote a type, table or column name for DDL.
+
+    NOTE: DDL takes no bound parameters, so the one exception to
+    SQLA-24: names are quoted by the dialect, and come from the
+    migration's own literals, never from input.
+    """
+    return op.get_bind().dialect.identifier_preparer.quote(name)
+
+
+def _literal(value: str) -> str:
+    """Quote an enum label: DDL takes no bound parameters."""
+    return "'" + value.replace("'", "''") + "'"
