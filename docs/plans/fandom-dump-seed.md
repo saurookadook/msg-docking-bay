@@ -298,9 +298,9 @@ Prefix moon with `export PATH="$HOME/.proto/shims:$HOME/.proto/bin:$PATH"`.
   dependency commit. mwparserfromhell 0.7.2 has no cp314 wheels, so it builds from its sdist.
   `ingest-base` installs gcc and libc6-dev. `ingest-prod` copies the built venv, so it carries
   the C tokenizer without a compiler.
-- **Step 3 also added** `get_all_slug_keys()` (a `SlugKey` per row: ID, page ID and slug) on the
-  suit, work and part facades, and `WorkShortNameEntity`. The slug planner reads every row's
-  slug through them.
+- **Step 3 also added** `get_slug_keys()` (a `SlugKey` per row: ID, page ID and slug; first
+  named `get_all_slug_keys`, renamed in review) on the suit, work and part facades, and
+  `WorkShortNameEntity`. The slug planner reads every row's slug through them.
 - **Five follow-up commits**, each fixing what the real-dump run found:
   - `fix(ingest): drop a model number written flush against a Japanese name`: `MS-09ドム`
     becomes `ドム`.
@@ -320,9 +320,10 @@ Prefix moon with `export PATH="$HOME/.proto/shims:$HOME/.proto/bin:$PATH"`.
 
 ### Departures in the code
 
-- **The loader is two modules.** `loaders/fandom_pages.py` is a pure scan: titles, redirects
-  and parsed infoboxes, page text dropped. `loaders/fandom.py` writes through the facades.
-  `fandom seed` scans before it takes the run lock.
+- **The loader is a scan and a package.** `loaders/fandom_pages.py` is a pure scan: titles,
+  redirects and parsed infoboxes, page text dropped. `loaders/fandom/` writes through the
+  facades, one module per aggregate (`context`, `shared`, `parts`, `works`, `suits`, and
+  `load`, which runs them). `fandom seed` scans before it takes the run lock.
 - **Order within decision 15:** sources, continuities, then parts, each committed. Then the
   site-wide review list is replaced, once, after every slug and redirect plan is made. Parts
   are written once per load, with a savepoint per part; a part that fails becomes a site-wide
@@ -346,6 +347,44 @@ Prefix moon with `export PATH="$HOME/.proto/shims:$HOME/.proto/bin:$PATH"`.
   test patches the entry time. `bound_connection()` in `ingest/runs.py` lets the CLI run on a
   test's connection.
 
+### Review fixes (2026-11-29)
+
+The comprehensive review kept 110 findings, and every one chosen was fixed. These change what
+the decisions above say:
+
+- **Decision 15:** a unit page's first pass writes it whole: the suit row with its sheets,
+  listings, appearances and redirects, in one commit. Only lineage waits for the second pass,
+  so a page that fails leaves no bare suit row. A lineage failure rolls back that page's
+  relations alone.
+- **Decision 7:** a renamed row's old slug that a wiki redirect claims for another page is
+  kept by neither. It goes to the review list as `ambiguous_redirect`.
+- **Decision 5, refined:** non-ASCII punctuation and separators (an en dash, a curly
+  apostrophe, `〈 〉`, a katakana middle dot) are word breaks, not a reason to send the title to
+  review. Punctuation is never a letter, so a break guesses nothing. This keeps about 20 real
+  suits and works in the catalog.
+- **Decision 10:** `total_thrust_kg` is always the sum of the itemised thrusters (SOUP-13).
+  A page's own `Total=` or `~total` entry is left out, and stays in `raw_infobox`. A value
+  that is only a total is that one number. The re-seed changed 3 sheets.
+- **Decision 11:** equipment and material listings drop their counts, because
+  `spec_sheet_equipment` and `spec_sheet_materials` have no quantity columns. Armament and
+  powerplant listings keep them. Issue #41 tracks adding them.
+- **Decisions 12 and 16, review values:** `note_too_long` holds the note itself. A failed
+  part's site-wide `page_failed` holds the error summary, with the part's name in
+  `page_title`. The item key now includes `page_title`, so two parts failing alike are two
+  items. The table gains `updated_at` (RDB-17), and the facade refuses an item key that isn't
+  an item column (SQLA-26).
+- **Dump reader:** an entry name that is absolute or holds `..` is refused before
+  extraction. Revision times are normalised to UTC. A `<redirect>` with no title fails.
+  `FandomDumpError` lives in `ingest/errors.py`.
+- **Types:** the parsed values (dump pages, infobox claims, the scan, slug plans) are frozen
+  Pydantic models on a shared `ValueObject` base (PYD-2, PYD-10). Pairs became their own
+  values: `Quantity`, `Episodes`, `Redirect`. `InvalidPage` holds the missing field names.
+  Two classes stay dataclasses: `LoadReport`, a counter like `RunStats`, and the loader's
+  per-kind `_KindSpec`, a table of functions. `positive_unless_range` is built from Core
+  constructs (SQLA-24).
+- **Episodes:** a last episode with no first, or before it, is dropped by the parser, not the
+  loader.
+
 ### Verified on the 2026-11-15 dump (dev database, over the dev seed)
 
 The end-to-end run used the dev database as it stood, with the dev seed's four suits and five
@@ -353,7 +392,9 @@ works, rather than a fresh one. All of the seed's rows matched on page ID; none 
 duplicated.
 
 - **First and second load:** 149,890 pages seen and 19 errors, the pages whose infobox has no
-  `type`. The second load wrote no new row and moved no `updated_at`.
+  `type`. The second load wrote no new row and moved no `updated_at`. After the review fixes,
+  the first re-seed changed only the 3 sheets whose stated thrust total differed from the sum.
+  Every suit has a sheet. The next re-seed again moved nothing.
 - **Catalog:** 3,185 suits, 752 works, 3,290 sheets and 25 continuities. Ad Stella holds 46
   suits, and `Universal Century (GQ)` holds 25 under its parent.
 - **API:** `/api/mobile-suits/rx-78-2` serves the RX-78-2, and the Turn A and Epsy Gundams load.
