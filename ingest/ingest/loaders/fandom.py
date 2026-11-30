@@ -702,7 +702,9 @@ class _Loader:
             if key.fandom_page_id not in plan.slugs
         }
         current.update({slug: page_id for page_id, slug in plan.slugs.items()})
-        from_wiki = plan_redirect_slugs(self.scanned.redirects_to(plan.slugs), current)
+        from_wiki = plan_redirect_slugs(
+            redirects=self.scanned.redirects_to(plan.slugs), current=current
+        )
         for title in from_wiki.ambiguous:
             self.site_items.append(
                 _item(

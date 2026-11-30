@@ -155,7 +155,7 @@ def _sort(scanned: ScannedDump, page: DumpPage) -> None:
         page_id=page.page_id, revision_id=page.revision_id, title=page.title
     )
     try:
-        unit = parse_mobile_weapon(page.title, page.text)
+        unit = parse_mobile_weapon(title=page.title, text=page.text)
     except InfoboxError as exc:
         scanned.invalid.append(InvalidPage(error=exc, page=meta))
         return
@@ -163,6 +163,6 @@ def _sort(scanned: ScannedDump, page: DumpPage) -> None:
         if unit.unit_type is not None:
             scanned.units.append(UnitPage(infobox=unit, page=meta))
         return
-    work = parse_series(page.title, page.text)
+    work = parse_series(title=page.title, text=page.text)
     if work is not None:
         scanned.works.append(WorkPage(infobox=work, page=meta))

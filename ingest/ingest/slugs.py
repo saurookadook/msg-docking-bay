@@ -16,7 +16,7 @@ page title and never a guess:
 
 import re
 import unicodedata
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Final
 
@@ -69,14 +69,14 @@ class SlugPlan:
     the suffixed slug is taken. They get no row this load."""
 
 
-def plan_slugs(titles: Mapping[int, str], existing: Iterable[SlugKey]) -> SlugPlan:
+def plan_slugs(titles: Mapping[int, str], existing: Sequence[SlugKey]) -> SlugPlan:
     """Plan the slugs for one table's incoming pages.
 
     Args:
         titles: each incoming page's title, by page ID.
         existing: every row the table holds now, including rows whose
             pages are not in this load and rows with no page at all;
-            their slugs stay taken.
+            their slugs stay taken. A ``Sequence``: it is read twice.
     """
     plan = SlugPlan()
     current = {key.fandom_page_id: key.slug for key in existing if key.fandom_page_id}
@@ -120,7 +120,7 @@ class RedirectPlan:
 
 
 def plan_redirect_slugs(
-    redirects: Mapping[str, int], current: Mapping[str, int | None]
+    *, redirects: Mapping[str, int], current: Mapping[str, int | None]
 ) -> RedirectPlan:
     """Turn the wiki's redirect pages into old slugs (D2).
 

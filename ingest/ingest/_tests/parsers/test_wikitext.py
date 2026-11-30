@@ -140,19 +140,19 @@ class TestEntries:
 class TestTemplates:
     def test_finds_a_template_despite_invisible_marks(self) -> None:
         template = find_template(
-            "{{Infobox/Mobile Weapon‎\n|type=Suit}}", "Infobox/Mobile Weapon"
+            "{{Infobox/Mobile Weapon‎\n|type=Suit}}", name="Infobox/Mobile Weapon"
         )
 
         assert template is not None
         assert plain_text(template_fields(template)["type"]) == "Suit"
 
     def test_finds_nothing_when_absent(self) -> None:
-        assert find_template("{{stub}} text", "Infobox/Mobile Weapon") is None
+        assert find_template("{{stub}} text", name="Infobox/Mobile Weapon") is None
 
     def test_ignores_nested_templates(self) -> None:
         text = "{{top|{{Infobox/Mobile Weapon|type=Suit}}}}"
 
-        assert find_template(text, "Infobox/Mobile Weapon") is None
+        assert find_template(text, name="Infobox/Mobile Weapon") is None
 
     def test_finds_an_opening_template_the_parser_reads_as_text(
         self, mocker: MockerFixture
@@ -167,7 +167,7 @@ class TestTemplates:
 
         mocker.patch("ingest.parsers.wikitext.mwparserfromhell.parse", parse)
 
-        template = find_template(page, "Infobox/Mobile Weapon")
+        template = find_template(page, name="Infobox/Mobile Weapon")
 
         assert template is not None
         assert plain_text(template_fields(template)["type"]) == "Suit"
@@ -176,10 +176,10 @@ class TestTemplates:
         "text", ["Text first {{Box|a=1}}", "{{Box|a=1", "{{Box|a={{b}}"]
     )
     def test_finds_no_opening_template_without_one(self, text: str) -> None:
-        assert find_template(text, "Infobox/Mobile Weapon") is None
+        assert find_template(text, name="Infobox/Mobile Weapon") is None
 
     def test_keeps_a_repeated_fields_last_value(self) -> None:
-        template = find_template("{{Box| a = 1 |a=2}}", "Box")
+        template = find_template("{{Box| a = 1 |a=2}}", name="Box")
 
         assert template is not None
         assert {

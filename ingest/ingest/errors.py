@@ -1,5 +1,7 @@
 """The ingest service's exception hierarchy (PY-20)."""
 
+from collections.abc import Iterable
+
 
 class IngestError(Exception):
     """Base for a failure the CLI reports with its message alone.
@@ -44,8 +46,8 @@ class InfoboxError(IngestError):
     one bad page never stops a load.
     """
 
-    def __init__(self, title: str, *, missing: list[str]) -> None:
+    def __init__(self, title: str, *, missing: Iterable[str]) -> None:
         """Name the page and every missing field."""
         self.missing: tuple[str, ...] = tuple(missing)
         self.title: str = title
-        super().__init__(f"The infobox on '{title}' has no {', '.join(missing)}")
+        super().__init__(f"The infobox on '{title}' has no {', '.join(self.missing)}")

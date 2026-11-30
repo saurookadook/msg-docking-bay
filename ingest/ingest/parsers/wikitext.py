@@ -87,7 +87,7 @@ def normalize_name(name: str) -> str:
     return " ".join(_INVISIBLE.sub("", name).replace("_", " ").split())
 
 
-def find_template(text: str, name: str) -> Wikicode | None:
+def find_template(text: str, *, name: str) -> Wikicode | None:
     """Return the first top-level template called ``name``, parsed.
 
     The template itself is returned as the only node of a ``Wikicode``,
@@ -99,9 +99,9 @@ def find_template(text: str, name: str) -> Wikicode | None:
     with a template therefore gets a second try: its balanced
     ``{{...}}`` span, parsed alone.
     """
-    found = _top_level_template(text, name)
+    found = _top_level_template(text, name=name)
     if found is None and (opening := _leading_template(text)) is not None:
-        found = _top_level_template(opening, name)
+        found = _top_level_template(opening, name=name)
     return found
 
 
@@ -141,7 +141,7 @@ def entries(text: str) -> list[Entry]:
     return [_entry(part) for part in _ENTRY_SEPARATOR.split(text) if part.strip()]
 
 
-def _top_level_template(text: str, name: str) -> Wikicode | None:
+def _top_level_template(text: str, *, name: str) -> Wikicode | None:
     for node in mwparserfromhell.parse(text).nodes:
         if isinstance(node, Template) and normalize_name(str(node.name)) == name:
             return mwparserfromhell.parse(str(node))

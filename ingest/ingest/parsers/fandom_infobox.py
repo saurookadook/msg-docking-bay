@@ -249,13 +249,13 @@ THRUST_FIELD: Final = "propRocketThrusters"
 """Summed into ``total_thrust_kg``; never split into configurations."""
 
 
-def parse_mobile_weapon(title: str, text: str) -> MobileWeaponInfobox | None:
+def parse_mobile_weapon(*, title: str, text: str) -> MobileWeaponInfobox | None:
     """Read a unit page's infobox; ``None`` when the page has none.
 
     Raises:
         InfoboxError: The infobox has no ``type``.
     """
-    template = find_template(text, MOBILE_WEAPON_TEMPLATE)
+    template = find_template(text, name=MOBILE_WEAPON_TEMPLATE)
     if template is None:
         return None
     codes = template_fields(template)
@@ -279,9 +279,9 @@ def parse_mobile_weapon(title: str, text: str) -> MobileWeaponInfobox | None:
     )
 
 
-def parse_series(title: str, text: str) -> SeriesInfobox | None:
+def parse_series(*, title: str, text: str) -> SeriesInfobox | None:
     """Read a work page's infobox; ``None`` when the page has none."""
-    template = find_template(text, SERIES_TEMPLATE)
+    template = find_template(text, name=SERIES_TEMPLATE)
     if template is None:
         return None
     fields = {

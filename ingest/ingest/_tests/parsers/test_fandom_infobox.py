@@ -37,13 +37,13 @@ TURN_A = "\N{FOR ALL}"
 
 
 def unit(title: str) -> MobileWeaponInfobox:
-    infobox = parse_mobile_weapon(title, saved_page_text(title))
+    infobox = parse_mobile_weapon(title=title, text=saved_page_text(title))
     assert infobox is not None
     return infobox
 
 
 def series(title: str) -> SeriesInfobox:
-    infobox = parse_series(title, saved_page_text(title))
+    infobox = parse_series(title=title, text=saved_page_text(title))
     assert infobox is not None
     return infobox
 
@@ -195,8 +195,8 @@ class TestOtherUnits:
 
     def test_keeps_a_letter_that_is_part_of_the_name(self) -> None:
         infobox = parse_mobile_weapon(
-            "GF13-017NJ Shining Gundam",
-            "{{Infobox/Mobile Weapon|type=Suit|kanji=GF13-017NJ Gガンダム}}",
+            title="GF13-017NJ Shining Gundam",
+            text="{{Infobox/Mobile Weapon|type=Suit|kanji=GF13-017NJ Gガンダム}}",
         )
 
         assert infobox is not None
@@ -214,8 +214,8 @@ class TestOtherUnits:
 
     def test_skips_entries_that_are_only_a_note_or_tag(self) -> None:
         infobox = parse_mobile_weapon(
-            "X",
-            "{{Infobox/Mobile Weapon|type=Suit|archetype=~V, MS-09 Dom~V"
+            title="X",
+            text="{{Infobox/Mobile Weapon|type=Suit|archetype=~V, MS-09 Dom~V"
             "|series=[MSG], Mobile Suit Gundam~24~43}}",
         )
 
@@ -225,19 +225,24 @@ class TestOtherUnits:
 
     def test_reads_no_episode_from_a_superscript(self) -> None:
         infobox = parse_mobile_weapon(
-            "X",
-            "{{Infobox/Mobile Weapon|type=Suit|series=Mobile Suit Gundam~\u00b2~3}}",
+            title="X",
+            text="{{Infobox/Mobile Weapon|type=Suit|series=Mobile Suit Gundam~\u00b2~3}}",
         )
 
         assert infobox is not None
         assert infobox.appearances == (Appearance(None, 3, "Mobile Suit Gundam"),)
 
     def test_has_no_infobox_on_a_part_page(self) -> None:
-        assert parse_mobile_weapon("Beam Saber", saved_page_text("Beam Saber")) is None
+        assert (
+            parse_mobile_weapon(title="Beam Saber", text=saved_page_text("Beam Saber"))
+            is None
+        )
 
     def test_rejects_an_infobox_without_a_type(self) -> None:
         with pytest.raises(InfoboxError, match="'Sunborn' has no type") as exc_info:
-            parse_mobile_weapon("Sunborn", "{{Infobox/Mobile Weapon\n|era=AD\n}}")
+            parse_mobile_weapon(
+                title="Sunborn", text="{{Infobox/Mobile Weapon\n|era=AD\n}}"
+            )
 
         assert exc_info.value.missing == ("type",)
         assert exc_info.value.title == "Sunborn"
@@ -267,7 +272,7 @@ class TestSeries:
 
     def test_falls_back_to_the_title_and_other(self) -> None:
         assert parse_series(
-            "Untitled", "{{Infobox/Gundam/Series\n|media=Stage Play\n}}"
+            title="Untitled", text="{{Infobox/Gundam/Series\n|media=Stage Play\n}}"
         ) == (
             SeriesInfobox(
                 end_date=None,
@@ -282,8 +287,8 @@ class TestSeries:
 
     def test_drops_an_end_date_before_the_start(self) -> None:
         infobox = parse_series(
-            "Dr. Acguy",
-            "{{Infobox/Gundam/Series\n|japanese start=2019-06-26"
+            title="Dr. Acguy",
+            text="{{Infobox/Gundam/Series\n|japanese start=2019-06-26"
             "\n|japanese end=2019-03-26\n}}",
         )
 
@@ -291,7 +296,10 @@ class TestSeries:
         assert (infobox.start_date, infobox.end_date) == (date(2019, 6, 26), None)
 
     def test_has_no_infobox_on_a_unit_page(self) -> None:
-        assert parse_series("RX-78-2 Gundam", saved_page_text("RX-78-2 Gundam")) is None
+        assert (
+            parse_series(title="RX-78-2 Gundam", text=saved_page_text("RX-78-2 Gundam"))
+            is None
+        )
 
 
 class TestValues:
@@ -334,7 +342,7 @@ class TestValues:
 
     def test_reads_a_speed_in_knots(self) -> None:
         infobox = parse_mobile_weapon(
-            "Boat", "{{Infobox/Mobile Weapon|type=Suit|maxspeed=45~knots}}"
+            title="Boat", text="{{Infobox/Mobile Weapon|type=Suit|maxspeed=45~knots}}"
         )
 
         assert infobox is not None
@@ -342,7 +350,8 @@ class TestValues:
 
     def test_skips_unparseable_and_noteless_further_values(self) -> None:
         infobox = parse_mobile_weapon(
-            "X", "{{Infobox/Mobile Weapon|type=Suit|weight=Unknown, 50.0, 60.0~Armed}}"
+            title="X",
+            text="{{Infobox/Mobile Weapon|type=Suit|weight=Unknown, 50.0, 60.0~Armed}}",
         )
 
         assert infobox is not None
