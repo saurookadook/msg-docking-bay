@@ -24,10 +24,9 @@ if TYPE_CHECKING:
     import uuid
     from collections.abc import Mapping, Sequence
 
+    from ingest.loaders.fandom.context import KindSlugs
     from ingest.loaders.fandom.parts import PartWriter
     from ingest.loaders.fandom_pages import UnitPage
-    from ingest.slugs import SlugPlan
-    from models.base.facade import SlugKey
 
 
 class SuitWriter:
@@ -43,26 +42,22 @@ class SuitWriter:
     def write_suits(
         self,
         *,
-        plan: SlugPlan,
-        keys: Sequence[SlugKey],
-        redirects: Mapping[int, Sequence[str]],
+        slugs: KindSlugs,
     ) -> None:
         """Write every unit page, each committed on its own.
 
         A page that fails is rolled back and listed (decision 16).
         """
         context = self.context
-        context.suit_ids = {
-            key.fandom_page_id: key.id for key in keys if key.fandom_page_id
-        }
+        context.suit_ids = slugs.row_ids()
         written: dict[int, tuple[UnitPage, list[ReviewItem]]] = {}
-        for unit, slug in context.slugged(context.scanned.units, plan):
+        for unit, slug in context.slugged(context.scanned.units, slugs.plan):
             page = unit.page
             before = context.suit_ids.get(page.page_id)
             items: list[ReviewItem] = []
             try:
                 work_ids = self._write_page(
-                    unit, slug=slug, redirects=redirects, items=items
+                    unit, slug=slug, redirects=slugs.redirects, items=items
                 )
                 context.session.commit()
             except Exception as exc:  # noqa: BLE001 - a batch boundary (PY-23)

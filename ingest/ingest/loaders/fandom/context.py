@@ -1,7 +1,9 @@
 """What every step of a load shares: its session, counts and IDs."""
 
 import logging
+import uuid
 from collections import Counter
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING, Final, NotRequired, Protocol, TypedDict
@@ -9,10 +11,10 @@ from typing import TYPE_CHECKING, Final, NotRequired, Protocol, TypedDict
 from constants.catalog import IngestReviewReason, SourceKind
 from ingest.runs import RunStats, summarize_error
 from ingest.slugs import SlugPlan, slugify
+from models.base.facade import SlugKey
 from models.ingest_review_item.facade import IngestReviewItemFacade
 
 if TYPE_CHECKING:
-    import uuid
     from collections.abc import Iterable, Iterator
     from datetime import datetime
 
@@ -61,9 +63,28 @@ class LoadReport:
     """The review items written, by reason."""
 
 
-class _Paged(Protocol):
+@dataclass(frozen=True)
+class KindSlugs:
+    """One page kind's slugs: the plan, the stored rows, old slugs."""
+
+    plan: SlugPlan
+    keys: Sequence[SlugKey]
+    """The kind's stored rows, read before the load wrote any."""
+    redirects: Mapping[int, Sequence[str]]
+    """Each page's old slugs (decision 7)."""
+
+    def row_ids(self) -> dict[int, uuid.UUID]:
+        """Return each stored row's ID, by its page ID."""
+        return {key.fandom_page_id: key.id for key in self.keys if key.fandom_page_id}
+
+
+class Paged(Protocol):
+    """A page of any kind the scan sorted."""
+
     @property
-    def page(self) -> PageMeta: ...
+    def page(self) -> PageMeta:
+        """The page's identity."""
+        ...
 
 
 class LoadContext:
@@ -186,7 +207,7 @@ class LoadContext:
         )
         self.report.review_items.update(row.reason for row in written)
 
-    def slugged[P: _Paged](
+    def slugged[P: Paged](
         self, pages: Iterable[P], plan: SlugPlan
     ) -> Iterator[tuple[P, str]]:
         """Yield each page with its planned slug.

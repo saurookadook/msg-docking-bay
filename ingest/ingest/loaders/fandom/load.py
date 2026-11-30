@@ -5,7 +5,13 @@ from typing import TYPE_CHECKING
 
 from constants.catalog import IngestReviewReason
 from ingest.loaders.fandom.characters import write_characters
-from ingest.loaders.fandom.context import LoadContext, LoadReport, item
+from ingest.loaders.fandom.context import (
+    KindSlugs,
+    LoadContext,
+    LoadReport,
+    Paged,
+    item,
+)
 from ingest.loaders.fandom.designers import write_designers
 from ingest.loaders.fandom.organizations import write_organizations
 from ingest.loaders.fandom.parts import PartWriter
@@ -50,61 +56,46 @@ def load_dump(
     parts = PartWriter(context)
     parts.write_parts()
     write_designers(context)
-    work_keys = WorkFacade(db_session=session).get_slug_keys()
-    suit_keys = MobileSuitFacade(db_session=session).get_slug_keys()
-    organization_keys = OrganizationFacade(db_session=session).get_slug_keys()
-    character_keys = CharacterFacade(db_session=session).get_slug_keys()
-    work_plan = plan_slugs(
-        {work.page.page_id: work.page.title for work in scanned.works}, work_keys
+    works = _plan_kind(
+        context, scanned.works, WorkFacade(db_session=session).get_slug_keys()
     )
-    suit_plan = plan_slugs(
-        {unit.page.page_id: unit.page.title for unit in scanned.units}, suit_keys
+    suits = _plan_kind(
+        context, scanned.units, MobileSuitFacade(db_session=session).get_slug_keys()
     )
-    organization_plan = plan_slugs(
-        {page.page.page_id: page.page.title for page in scanned.organizations},
-        organization_keys,
+    organizations = _plan_kind(
+        context,
+        scanned.organizations,
+        OrganizationFacade(db_session=session).get_slug_keys(),
     )
-    character_plan = plan_slugs(
-        {page.page.page_id: page.page.title for page in scanned.characters},
-        character_keys,
+    characters = _plan_kind(
+        context, scanned.characters, CharacterFacade(db_session=session).get_slug_keys()
     )
-    work_redirects = _old_slugs(context, plan=work_plan, keys=work_keys)
-    suit_redirects = _old_slugs(context, plan=suit_plan, keys=suit_keys)
-    organization_redirects = _old_slugs(
-        context, plan=organization_plan, keys=organization_keys
-    )
-    character_redirects = _old_slugs(context, plan=character_plan, keys=character_keys)
     duplicates = list_duplicate_short_names(context)
     context.replace_items(None, context.site_items)
     session.commit()
     _list_invalid_pages(context)
-    write_works(
-        context,
-        plan=work_plan,
-        keys=work_keys,
-        redirects=work_redirects,
-        duplicates=duplicates,
-    )
-    write_organizations(
-        context,
-        plan=organization_plan,
-        keys=organization_keys,
-        redirects=organization_redirects,
-    )
-    write_characters(
-        context, plan=character_plan, keys=character_keys, redirects=character_redirects
-    )
-    SuitWriter(context, parts=parts).write_suits(
-        plan=suit_plan, keys=suit_keys, redirects=suit_redirects
-    )
+    write_works(context, slugs=works, duplicates=duplicates)
+    write_organizations(context, slugs=organizations)
+    write_characters(context, slugs=characters)
+    SuitWriter(context, parts=parts).write_suits(slugs=suits)
     _count_gone(
         context,
-        work_keys=work_keys,
-        suit_keys=suit_keys,
-        organization_keys=organization_keys,
-        character_keys=character_keys,
+        work_keys=works.keys,
+        suit_keys=suits.keys,
+        organization_keys=organizations.keys,
+        character_keys=characters.keys,
     )
     return context.report
+
+
+def _plan_kind(
+    context: LoadContext, pages: Sequence[Paged], keys: Sequence[SlugKey]
+) -> KindSlugs:
+    """Plan one page kind's slugs against its stored rows' keys."""
+    plan = plan_slugs({paged.page.page_id: paged.page.title for paged in pages}, keys)
+    return KindSlugs(
+        plan=plan, keys=keys, redirects=_old_slugs(context, plan=plan, keys=keys)
+    )
 
 
 def _old_slugs(

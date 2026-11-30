@@ -11,28 +11,21 @@ from ingest.loaders.fandom.context import LoadContext, ReviewItem
 from models.character.facade import CharacterFacade
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
-
-    from ingest.slugs import SlugPlan
-    from models.base.facade import SlugKey
+    from ingest.loaders.fandom.context import KindSlugs
 
 
 def write_characters(
     context: LoadContext,
     *,
-    plan: SlugPlan,
-    keys: Sequence[SlugKey],
-    redirects: Mapping[int, Sequence[str]],
+    slugs: KindSlugs,
 ) -> None:
     """Write every character page, each committed on its own.
 
     A page that fails is rolled back and listed (decision 14).
     """
     facade = CharacterFacade(db_session=context.session)
-    context.character_ids = {
-        key.fandom_page_id: key.id for key in keys if key.fandom_page_id
-    }
-    for character, slug in context.slugged(context.scanned.characters, plan):
+    context.character_ids = slugs.row_ids()
+    for character, slug in context.slugged(context.scanned.characters, slugs.plan):
         page, infobox = character.page, character.infobox
         items: list[ReviewItem] = []
         try:
@@ -57,7 +50,7 @@ def write_characters(
                     }
                 )
                 context.stats.rows_written += 1
-            for old_slug in redirects.get(page.page_id, ()):
+            for old_slug in slugs.redirects.get(page.page_id, ()):
                 facade.create_or_update_slug_redirect(
                     payload={"character_id": row.id, "old_slug": old_slug}
                 )

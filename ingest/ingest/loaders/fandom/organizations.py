@@ -14,11 +14,10 @@ from ingest.loaders.fandom.context import LoadContext, PageKind, ReviewItem, ite
 from models.organization.facade import OrganizationFacade
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Mapping
 
+    from ingest.loaders.fandom.context import KindSlugs
     from ingest.loaders.fandom_pages import OrganizationPage
-    from ingest.slugs import SlugPlan
-    from models.base.facade import SlugKey
 
 FIELD_NAME = "parent"
 
@@ -26,23 +25,21 @@ FIELD_NAME = "parent"
 def write_organizations(
     context: LoadContext,
     *,
-    plan: SlugPlan,
-    keys: Sequence[SlugKey],
-    redirects: Mapping[int, Sequence[str]],
+    slugs: KindSlugs,
 ) -> None:
     """Write every faction page, parents first, each committed.
 
     A page that fails is rolled back and listed (decision 14).
     """
     facade = OrganizationFacade(db_session=context.session)
-    context.organization_ids = {
-        key.fandom_page_id: key.id for key in keys if key.fandom_page_id
-    }
+    context.organization_ids = slugs.row_ids()
     items: dict[int, list[ReviewItem]] = {
         page.page.page_id: [] for page in context.scanned.organizations
     }
     parents = _parents(context, items)
-    for organization, slug in context.slugged(_parents_first(context, parents), plan):
+    for organization, slug in context.slugged(
+        _parents_first(context, parents), slugs.plan
+    ):
         page, infobox = organization.page, organization.infobox
         page_items = items[page.page_id]
         before = context.organization_ids.get(page.page_id)
@@ -87,7 +84,7 @@ def write_organizations(
                     }
                 )
                 context.stats.rows_written += 1
-            for old_slug in redirects.get(page.page_id, ()):
+            for old_slug in slugs.redirects.get(page.page_id, ()):
                 facade.create_or_update_slug_redirect(
                     payload={"old_slug": old_slug, "organization_id": row.id}
                 )
