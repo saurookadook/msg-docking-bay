@@ -76,7 +76,7 @@ class TestMobileSuitPilotFacadeCreateOrUpdate:
 
 
 class TestMobileSuitPilotFacadeDeleteUnknownWork:
-    def test_deletes_only_the_pairs_unknown_work_row(
+    def test_delete_unknown_work_deletes_only_the_pairs_row(
         self, test_db_session: Session
     ) -> None:
         amuro, sayla = CharacterDBFactory(), CharacterDBFactory()
@@ -109,7 +109,7 @@ class TestMobileSuitPilotFacadeDeleteUnknownWork:
         assert deleted == 1
         assert sorted(left) == sorted([specific.id, other_pair.id])
 
-    def test_deletes_nothing_when_the_pair_has_no_unknown_work_row(
+    def test_delete_unknown_work_deletes_nothing_without_one(
         self, test_db_session: Session
     ) -> None:
         amuro = CharacterDBFactory()
@@ -124,7 +124,7 @@ class TestMobileSuitPilotFacadeDeleteUnknownWork:
 
 
 class TestMobileSuitPilotFacadeCreateOrUpdateUnknownWork:
-    def test_writes_the_row_when_no_work_is_known(
+    def test_create_or_update_unknown_work_when_no_work_is_known(
         self, test_db_session: Session
     ) -> None:
         amuro = CharacterDBFactory()
@@ -145,7 +145,7 @@ class TestMobileSuitPilotFacadeCreateOrUpdateUnknownWork:
         assert written is not None
         assert written.work_id is None
 
-    def test_writes_nothing_when_a_work_is_known(
+    def test_create_or_update_unknown_work_when_a_work_is_known(
         self, test_db_session: Session
     ) -> None:
         amuro = CharacterDBFactory()

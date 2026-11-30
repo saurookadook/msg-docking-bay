@@ -100,7 +100,7 @@ class TestMobileSuitOrganizationFacadeCreateOrUpdate:
 
 
 class TestMobileSuitOrganizationFacadeDeleteUnknownWork:
-    def test_deletes_only_the_links_unknown_work_row(
+    def test_delete_unknown_work_deletes_only_the_links_row(
         self, test_db_session: Session
     ) -> None:
         """Another role's, or another work's, row is not this link's."""
@@ -144,7 +144,7 @@ class TestMobileSuitOrganizationFacadeDeleteUnknownWork:
         assert deleted == 1
         assert sorted(left) == sorted([specific.id, manufacturer.id])
 
-    def test_deletes_nothing_when_the_link_has_no_unknown_work_row(
+    def test_delete_unknown_work_deletes_nothing_without_one(
         self, test_db_session: Session
     ) -> None:
         federation = OrganizationDBFactory()
@@ -182,7 +182,7 @@ class TestMobileSuitOrganizationFacadeDeleteUnknownWork:
 
 
 class TestMobileSuitOrganizationFacadeCreateOrUpdateUnknownWork:
-    def test_writes_nothing_when_the_role_has_a_known_work(
+    def test_create_or_update_unknown_work_when_the_role_has_a_work(
         self, test_db_session: Session
     ) -> None:
         """Another role's known work does not count."""
