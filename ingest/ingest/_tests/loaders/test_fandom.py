@@ -103,12 +103,11 @@ def without_page(title: str) -> str:
     return xml
 
 
-def renamed(old: str, new: str, xml: str | None = None) -> str:
-    base = saved_pages_xml() if xml is None else xml
-    return base.replace(f"<title>{old}</title>", f"<title>{new}</title>")
+def renamed(*, old: str, new: str) -> str:
+    return saved_pages_xml().replace(f"<title>{old}</title>", f"<title>{new}</title>")
 
 
-def unit_page(page_id: int, title: str, fields: str) -> str:
+def unit_page(page_id: int, *, title: str, fields: str) -> str:
     text = f"{{{{Infobox/Mobile Weapon\n|type=Suit\n{fields}\n}}}}"
     return page_xml(
         page_id=page_id,
@@ -117,7 +116,7 @@ def unit_page(page_id: int, title: str, fields: str) -> str:
     )
 
 
-def series_page(page_id: int, title: str, fields: str) -> str:
+def series_page(page_id: int, *, title: str, fields: str) -> str:
     text = f"{{{{Infobox/Gundam/Series\n{fields}\n}}}}"
     return page_xml(
         page_id=page_id,
@@ -126,7 +125,7 @@ def series_page(page_id: int, title: str, fields: str) -> str:
     )
 
 
-def redirect_page(page_id: int, title: str, target: str) -> str:
+def redirect_page(page_id: int, *, title: str, target: str) -> str:
     return page_xml(
         page_id=page_id,
         title=title,
@@ -174,7 +173,7 @@ def relations(session: Session) -> set[tuple[str, MobileSuitRelationType, str]]:
     }
 
 
-def snapshot(session: Session) -> dict[str, Any]:
+def snapshot(session: Session) -> dict[str, int | datetime | None]:
     """Every count, and when each timestamped table last changed."""
     fresh(session)
     counted = (
@@ -193,7 +192,7 @@ def snapshot(session: Session) -> dict[str, Any]:
         WorkShortNameDB,
         WorkSlugRedirectDB,
     )
-    state: dict[str, Any] = {
+    state: dict[str, int | datetime | None] = {
         model.__tablename__: count(session, model) for model in counted
     }
     for model in (
@@ -402,7 +401,7 @@ class TestReloads:
         load(saved_pages_xml())
         before = suit(test_db_session, "rx-78-2-gundam").id
 
-        load(renamed("RX-78-2 Gundam", "RX-78-2 First Gundam"))
+        load(renamed(old="RX-78-2 Gundam", new="RX-78-2 First Gundam"))
 
         after = suit(test_db_session, "rx-78-2-first-gundam")
         redirect = test_db_session.get_one(MobileSuitSlugRedirectDB, "rx-78-2-gundam")
@@ -415,8 +414,8 @@ class TestReloads:
         """Neither the renamed suit nor the redirect target gets it."""
         load(saved_pages_xml())
         xml = with_pages(
-            redirect_page(90020, "RX-78-2 Gundam", "MS-06F Zaku II"),
-            xml=renamed("RX-78-2 Gundam", "RX-78-2 First Gundam"),
+            redirect_page(90020, title="RX-78-2 Gundam", target="MS-06F Zaku II"),
+            xml=renamed(old="RX-78-2 Gundam", new="RX-78-2 First Gundam"),
         )
 
         load(xml)
@@ -434,7 +433,7 @@ class TestReloads:
     ) -> None:
         """D2 as amended: the current slug wins over the stale one."""
         load(saved_pages_xml())
-        load(renamed("RX-78-2 Gundam", "RX-78-2 First Gundam"))
+        load(renamed(old="RX-78-2 Gundam", new="RX-78-2 First Gundam"))
 
         load(saved_pages_xml())
 
@@ -639,27 +638,29 @@ class TestReviewItems:
                     (1, "2026-01-01T00:00:00Z", "{{Infobox/Mobile Weapon|era=AD}}")
                 ],
             ),
-            unit_page(90002, "侍ノ弐 Sengoku Astray Gundam", ""),
+            unit_page(90002, title="侍ノ弐 Sengoku Astray Gundam", fields=""),
             unit_page(
                 90003,
-                "MS-09X Test Dom",
-                f"|archetype=MS-09 Dom~C\n|handheldArmaments=Beam Saber~{long_note}",
+                title="MS-09X Test Dom",
+                fields=f"|archetype=MS-09 Dom~C\n|handheldArmaments=Beam Saber~{long_note}",
             ),
-            series_page(90004, "Gundam Side A", "|shortname=GSA"),
-            series_page(90005, "Gundam Side B", "|shortname=GSA"),
-            redirect_page(90006, "Gundam", "RX-78-2 Gundam"),
-            redirect_page(90007, "GUNDAM", "RX-78-02 Gundam"),
-            unit_page(90008, "MS-09Y Era Dom", "|era=侍"),
+            series_page(90004, title="Gundam Side A", fields="|shortname=GSA"),
+            series_page(90005, title="Gundam Side B", fields="|shortname=GSA"),
+            redirect_page(90006, title="Gundam", target="RX-78-2 Gundam"),
+            redirect_page(90007, title="GUNDAM", target="RX-78-02 Gundam"),
+            unit_page(90008, title="MS-09Y Era Dom", fields="|era=侍"),
         )
 
         xml = with_pages(
-            series_page(90009, "侍ノ弐 (Series)", "|media=Manga"),
+            series_page(90009, title="侍ノ弐 (Series)", fields="|media=Manga"),
             page_xml(
                 page_id=90010,
                 title="侍ノ刀",
                 revisions=[(1, "2026-01-01T00:00:00Z", "A sword.")],
             ),
-            unit_page(90011, "MS-09Z Sword Dom", "|handheldArmaments=侍ノ刀"),
+            unit_page(
+                90011, title="MS-09Z Sword Dom", fields="|handheldArmaments=侍ノ刀"
+            ),
             xml=xml,
         )
 
@@ -697,8 +698,8 @@ class TestReviewItems:
             with_pages(
                 unit_page(
                     90003,
-                    "MS-09X Test Dom",
-                    f"|handheldArmaments=Beam Saber~{'x' * 201}",
+                    title="MS-09X Test Dom",
+                    fields=f"|handheldArmaments=Beam Saber~{'x' * 201}",
                 )
             )
         )
@@ -722,8 +723,8 @@ class TestEdgeCases:
             with_pages(
                 unit_page(
                     90010,
-                    "MS-09X Test Dom",
-                    "|handheldArmaments=2 x Beam Saber~left, 1 x Beam Saber~right,"
+                    title="MS-09X Test Dom",
+                    fields="|handheldArmaments=2 x Beam Saber~left, 1 x Beam Saber~right,"
                     " Heat Saber, Heat Saber",
                 )
             )
@@ -750,7 +751,11 @@ class TestEdgeCases:
         """``beam saber`` is no title, but its slug is Beam Saber's."""
         load(
             with_pages(
-                unit_page(90011, "MS-09X Test Dom", "|handheldArmaments=beam saber")
+                unit_page(
+                    90011,
+                    title="MS-09X Test Dom",
+                    fields="|handheldArmaments=beam saber",
+                )
             )
         )
 
@@ -766,8 +771,16 @@ class TestEdgeCases:
     ) -> None:
         load(
             with_pages(
-                unit_page(90012, "MS-09X Test Dom", "|series=Mobile Suit Gundam~~3"),
-                unit_page(90013, "MS-09Y Test Dom", "|series=Mobile Suit Gundam~5~2"),
+                unit_page(
+                    90012,
+                    title="MS-09X Test Dom",
+                    fields="|series=Mobile Suit Gundam~~3",
+                ),
+                unit_page(
+                    90013,
+                    title="MS-09Y Test Dom",
+                    fields="|series=Mobile Suit Gundam~5~2",
+                ),
             )
         )
 
@@ -795,8 +808,8 @@ class TestEdgeCases:
             with_pages(
                 unit_page(
                     90014,
-                    "GQX-1 Test Gundam",
-                    "|era=Universal Century (GQ)\n|debut=MSG"
+                    title="GQX-1 Test Gundam",
+                    fields="|era=Universal Century (GQ)\n|debut=MSG"
                     "\n|series=Mobile Suit Gundam, Mobile Suit Gundam I",
                 )
             )
@@ -822,13 +835,19 @@ class TestEdgeCases:
         """Written once per load, so a re-load leaves the row alone."""
         xml = with_pages(
             unit_page(
-                90016, "RX-78TB-1 Test Gundam", "|era=Universal Century (Thunderbolt)"
+                90016,
+                title="RX-78TB-1 Test Gundam",
+                fields="|era=Universal Century (Thunderbolt)",
             ),
             unit_page(
-                90017, "RX-78TB-2 Test Gundam", "|era=Universal Century (Thunderbolt)"
+                90017,
+                title="RX-78TB-2 Test Gundam",
+                fields="|era=Universal Century (Thunderbolt)",
             ),
             unit_page(
-                90018, "RX-78TB-3 Test Gundam", "|era=Universal Century (thunderbolt!)"
+                90018,
+                title="RX-78TB-3 Test Gundam",
+                fields="|era=Universal Century (thunderbolt!)",
             ),
         )
         load(xml)
@@ -851,9 +870,12 @@ class TestEdgeCases:
             with_pages(
                 unit_page(
                     90015,
-                    f"RX-93X Test {NU} Gundam",
-                    f"|tabs=RX-93X Test {NU} Gundam;Main\n|archetype=RX-93X Test {NU} Gundam"
-                    "\n|series=Mobile Suit Gundam, MSG",
+                    title=f"RX-93X Test {NU} Gundam",
+                    fields=(
+                        f"|tabs=RX-93X Test {NU} Gundam;Main"
+                        f"\n|archetype=RX-93X Test {NU} Gundam"
+                        "\n|series=Mobile Suit Gundam, MSG"
+                    ),
                 )
             )
         )

@@ -11,6 +11,7 @@ history is at ``https://gundam.fandom.com/wiki/<title>?action=history``.
 import gzip
 import os
 import xml.etree.ElementTree as ET
+from collections.abc import Sequence
 from datetime import datetime
 from functools import cache
 from pathlib import Path
@@ -73,7 +74,7 @@ def page_xml(
     *,
     page_id: int,
     title: str,
-    revisions: list[tuple[int, str, str]],
+    revisions: Sequence[tuple[int, str, str]],
     namespace: int = 0,
     redirect_to: str | None = None,
 ) -> str:
