@@ -105,7 +105,8 @@ def fail_for(
     """Make a facade method raise for the payloads ``when`` picks.
 
     Every other payload is written as usual. The message stands in
-    for page text, which the review list must never hold.
+    for page text, which the review list must never hold. The patch is
+    autospecced, so a call the real method would refuse fails here.
     """
     real = getattr(facade, method)
 
@@ -114,7 +115,7 @@ def fail_for(
             raise RuntimeError("the page's text")
         return real(self, payload=payload)
 
-    mocker.patch.object(facade, method, failing)
+    mocker.patch.object(facade, method, autospec=True, side_effect=failing)
 
 
 def fresh(session: Session) -> Session:
