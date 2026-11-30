@@ -168,6 +168,9 @@ suits.
       example, an edited note leaves a second named sheet, and an archetype that gains `~V`
       keeps both edges.
     - Pages gone from the dump are logged and counted.
+    - *Amended by PR 4b* ([`fandom-people-seed.md`](fandom-people-seed.md), decision 10): a
+      pilot or organization link's work-unknown row is deleted once the pair has a
+      work-specific one.
 18. **The review list is replaced per page.** Each page's transaction deletes that page's items
     and writes its current ones. Site-wide items, such as duplicate short names, are replaced in
     their own step. These items are bookkeeping, not catalog data.
