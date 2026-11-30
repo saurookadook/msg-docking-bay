@@ -7,7 +7,8 @@
 - [x] PR 2b: `feat(backend): add mobile suit, spec sheet and part tables`
 - [x] PR 2c: `feat(backend): add character, organization and designer tables`
 - [x] PR 3: `feat(ingest): add the ingest service scaffold`
-- [ ] PR 4: `feat(ingest): seed mobile suits from a Gundam Wiki dump`
+- [x] PR 4: `feat(ingest): seed mobile suits from a Gundam Wiki dump`
+- [ ] PR 4b: `feat(ingest): seed characters, organizations and designers from the dump`
 - [ ] PR 5: `feat(ingest): sync Gundam Wiki changes through the MediaWiki API`
 - [ ] PR 6: `feat(ingest): ingest works from Wikimedia`
 - [ ] PR 7: `feat(ingest): schedule ingestion and surface attribution`
@@ -126,7 +127,50 @@ Four parts touch this plan:
 The rules are folded into 3a and Phase 5 below.
 
 ### Phase 3: Gundam Wiki ingestion (two PRs)
-**3a. Seed from the dump.** Branch `feat/add-fandom-dump-ingest`. The Fandom Terms of Use require
+**3a. Seed from the dump.** **Detailed plan for PR 4: [`fandom-dump-seed.md`](fandom-dump-seed.md).**
+Grilling (2026-11-29) changed the points below. Where they disagree with the bullets that follow,
+they win:
+
+- **Two PRs, split at people.** PR 4 loads suits, spec sheets, parts, lineage, continuities, works,
+  short names and suit appearances, along with the review list and the `fandom seed` command.
+  PR 4b loads characters, organizations and designers, their appearances, and the pilot,
+  organization and designer links. The PR C rules below apply to it.
+- **Works come from the dump's `{{Infobox/Gundam/Series}}` pages**, keyed on `fandom_page_id`.
+  Their `shortname` values fill `work_short_names`. Phase 4 enriches these rows instead of
+  creating them.
+- **The fresh dump is 169 MB unpacked**, so the 4.47 GB question is moot. `py7zr` extracts it to
+  a temporary directory. Pages are selected by infobox template and `type`, not by category:
+  categories come from templates, so they are not in the dump's wikitext.
+- **Loads are upsert-only.** No catalog row is deleted: no stale children, no pages that have
+  left the dump, and no D2 redirect deletion (`catalog-read-api.md` D2, amended). Each page
+  commits on its own. A failing page is rolled back and recorded in the review list, and the
+  load carries on.
+- **Lineage follows the infobox template's own suffixes.** `archetype~V` is `variant_of`, a
+  plain `archetype` is `developed_from`, and `archetype~C` goes to review. Other `tabs` are
+  `alternate_version_of` the first tab.
+
+PR 4's review (2026-11-29) changed these as built. Details are in `fandom-dump-seed.md` § As
+built, "Review fixes". PR 4b builds on them:
+
+- **The loader is a package**, `ingest/ingest/loaders/fandom/`, with one module per aggregate
+  and a `LoadContext` the steps share. PR 4b adds its people as new modules there, run from
+  `load.py`. Parsed values are frozen Pydantic models on `ingest/ingest/value_object.py`'s
+  `ValueObject` (PYD-10).
+- **A page commits whole.** A unit page's first pass writes the suit with everything that
+  hangs from it. Only lineage, which can name any suit, waits for a second pass. PR 4b's
+  appearances and links belong in the first pass of their own page.
+- **Review items** are `ReviewItem` TypedDicts whose `value` is the offending text alone. The
+  key includes `page_title`, so a site-wide item can name what it is about. The facade refuses
+  any other key.
+- **Slugs:** non-ASCII punctuation (an en dash, a curly apostrophe, `〈 〉`) is a word break.
+  Only a non-ASCII letter with no mapping sends a title to review. A renamed row's old slug
+  that a wiki redirect claims for another page is kept by neither, and goes to review.
+- **Counts:** `total_thrust_kg` is always the sum of the itemised thrusters. Equipment and
+  material listings store no counts until issue #41 adds the columns.
+- **Part notes are capped at 200 characters.** Every wiki redirect page to a loaded page becomes
+  an old slug. Greek letters fold to their English names.
+
+Branch `feat/add-fandom-dump-ingest`. The Fandom Terms of Use require
 written permission for any automated access, `api.php` included (see
 [`ingestion-spike.md`](../research/notes/ingestion-spike.md)). So the seed comes from a dump file
 **downloaded by hand**, and the service makes no requests to Fandom.
@@ -177,6 +221,8 @@ written permission for any automated access, `api.php` included (see
       gets `-<fandom_page_id>`, or `-<qid>` for a work with no Fandom page.
     - **Non-ASCII titles.** Titles are ASCII-folded, with a hand-kept symbol map (`∀` → `turn-a`).
       A title that still has an unmapped character goes to the review list, with no guessed slug.
+      *As built in PR 4:* non-ASCII punctuation counts as a word break, not an unmapped
+      character.
     - **`updated_at` changes only with the data.** The upsert's `DO UPDATE` has a `WHERE` that skips
       rows whose values are unchanged. Test it with a no-change re-load.
     - **Cap part notes.** A `note` on a part junction longer than the cap goes to the review list,
@@ -213,6 +259,7 @@ written permission for any automated access, `api.php` included (see
 - Checkpoints: `build(deps): add mwparserfromhell and py7zr to ingest` → `feat(ingest): parse Gundam
   Wiki infoboxes into spec claims` → `feat(ingest): load a Gundam Wiki dump into the catalog`.
 - **PR 4:** `feat(ingest): seed mobile suits from a Gundam Wiki dump`.
+- **PR 4b:** `feat(ingest): seed characters, organizations and designers from the dump`.
 
 **3b. API delta sync. Only after Fandom's written permission is on file.** Branch
 `feat/add-fandom-api-sync`.
@@ -230,6 +277,9 @@ written permission for any automated access, `api.php` included (see
 - **Re-baseline:** if the watermark is older than the wiki's recent-changes retention
   (`$wgRCMaxAge`, 90 days by default; check it at the start of this PR), run the baseline again
   instead of the delta.
+- *From PR 4 (as built):* the sync reuses `scan`'s page types and `loaders/fandom/`, a page at
+  a time. A re-fetched page then commits whole, as a dump page does, and the guarded upserts
+  leave unchanged rows' `updated_at` alone. A page's review items are replaced with its rows.
 - Without permission, this phase becomes "re-run 3a on each fresh dump" and needs no new code.
 - Checkpoints: `feat(ingest): add the Gundam Wiki API client` → `feat(ingest): baseline Gundam Wiki
   pages against current revisions` → `feat(ingest): sync Gundam Wiki changes since the watermark`.
@@ -238,6 +288,12 @@ written permission for any automated access, `api.php` included (see
 ### Phase 4: Wikimedia ingestion
 Branch `feat/add-wikimedia-ingest`.
 - `ingest/ingest/services/wikidata.py` runs SPARQL against query.wikidata.org to get works and cross-IDs (type, dates, QIDs, ANN/AniList IDs, Fandom article ID `P6262`) into `work`. Continuities come from Phase 3a, not from Wikidata.
+  - *Amended 2026-11-29 (PR 4):* PR 4 already creates works from the Gundam Wiki's Series
+    pages. This phase matches them on `P6262` = `fandom_page_id` and enriches them with QIDs,
+    cross-IDs and work relations. It creates only the works that have no Fandom page, with
+    slugs suffixed `-<qid>` on a collision.
+  - *From PR 4's review:* plan the slugs with `ingest/ingest/slugs.py`'s `plan_slugs`, over
+    `WorkFacade.get_slug_keys()`, which was named `get_all_slug_keys` before the review.
 - `ingest/ingest/services/wikipedia.py` uses the Action API (EN and JA) for series-level facts and page links only, with no copied prose.
 - A linker matches Fandom suits to works and creates `mobile_suit_appearances` rows from the infobox "first appearance" and "appearances" fields. Matches it cannot resolve go to a review list and are not guessed. It also sets each work's continuity from the `era` of the Fandom suits that appear in it. Works whose suits span several eras go to the review list.
 - Checkpoints: `feat(ingest): load works and cross-IDs from Wikidata` → `feat(ingest): enrich works from Wikipedia` → `feat(ingest): link mobile suits to their works`.

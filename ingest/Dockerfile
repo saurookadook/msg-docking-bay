@@ -13,6 +13,12 @@ ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.1@sha256:4a1f3666816dafadd20ceb71eac9a7d5
 FROM ${UV_IMAGE} AS uv
 
 FROM ${PYTHON_IMAGE} AS ingest-base
+# NOTE: mwparserfromhell publishes no cp314 wheels yet, so uv builds its C
+# tokenizer from the sdist. Only the dev, test and build stages get the compiler:
+# ingest-prod copies the built venv onto a fresh base. Drop this step once a cp314
+# wheel is on PyPI.
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \

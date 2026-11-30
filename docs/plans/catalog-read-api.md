@@ -85,6 +85,9 @@ and no slug-to-ID lookup is needed.
   - A current slug always beats a redirect. If a row takes a slug that is listed as some other row's
     old slug, the loader deletes that redirect row in the same transaction. No constraint can check
     this across the two tables, so a loader test covers it.
+    - *Amended 2026-11-29 (3a, `fandom-dump-seed.md` decision 17):* loads are upsert-only, so the
+      loader no longer deletes that redirect. The stale redirect stays and is harmless, because
+      `_first_by_slug` ranks a current slug first. A loader test covers that read instead.
   - PR B adds the suit and work redirect tables and PR C adds the people ones, because the routes are
     the first to read them. The 3a loader writes them.
 - **Resolving an old slug.** The facade's `get_one_by_slug` checks the redirect table when the slug

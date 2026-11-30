@@ -5,6 +5,8 @@ description = "The msg-docking-bay batch ingest service."
 requires-python = ">=3.14"
 dependencies = [
     "msg-docking-bay-backend",
+    "mwparserfromhell>=0.7.2",
+    "py7zr>=1.1.4",
 ]
 
 [project.scripts]
@@ -25,6 +27,11 @@ omit = [
     ".venv/**",
     "conftest.py",
 ]
+
+[tool.coverage.report]
+# A ``match`` ends in ``assert_never`` (PY-45), which the type checker
+# proves unreachable.
+exclude_also = ["assert_never\\("]
 
 [tool.ruff]
 line-length = 88                 # formatter width, inside PEP 8's 99-column allowance
@@ -65,9 +72,14 @@ allow-star-arg-any = true        # pass-through **kwargs (httpx.md HTTPX-4)
 [tool.ruff.lint.flake8-type-checking]
 # Classes whose annotations are read at runtime (PY-14). Ruff does not follow
 # inheritance across modules, so list each project base class as well.
-runtime-evaluated-base-classes = ["pydantic.BaseModel"]
+runtime-evaluated-base-classes = [
+    "pydantic.BaseModel",
+    # Ruff does not follow inheritance across modules (PY-9).
+    "ingest.value_object.ValueObject",
+]
 # Pydantic also evaluates validator and serializer signatures at runtime.
 runtime-evaluated-decorators = [
+    "dataclasses.dataclass",     # PY-14 counts dataclass fields as runtime
     "pydantic.field_serializer",
     "pydantic.field_validator",
     "pydantic.model_serializer",

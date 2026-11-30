@@ -35,6 +35,14 @@ class SlugColumns(NamedTuple):
     redirect_target: SQLColumnExpression[uuid.UUID]
 
 
+class SlugKey(NamedTuple):
+    """A row's identity, as a loader matches pages to rows (D2)."""
+
+    id: uuid.UUID
+    fandom_page_id: int | None
+    slug: str
+
+
 class SearchClauses(NamedTuple):
     """A ``q``'s filter and prefix rank (D8)."""
 
@@ -181,6 +189,40 @@ class BaseFacade:
         if row is None:
             raise not_found(f"{record} record with ``slug='{slug}'`` not found")
         return row
+
+    def _get_slug_keys(
+        self,
+        id_column: SQLColumnExpression[uuid.UUID],
+        page_id_column: SQLColumnExpression[int | None],
+        slug_column: SQLColumnExpression[str],
+    ) -> list[SlugKey]:
+        """Return every row's ID, page ID and current slug, by slug.
+
+        One narrow query for the whole table: a loader plans every new
+        or renamed slug against all of them before it writes (D2).
+        """
+        stmt = select(id_column, page_id_column, slug_column).order_by(slug_column)
+        return [
+            SlugKey(id=row_id, fandom_page_id=page_id, slug=slug)
+            for row_id, page_id, slug in self.db_session.execute(stmt)
+        ]
+
+    def _upsert_by_page_id[T: RootDB](
+        self, model: type[T], *, payload: Mapping[str, Any]
+    ) -> T:
+        """Upsert a row on its Gundam Wiki page ID (D2).
+
+        The page ID survives a rename, so a renamed page updates its row
+        in place, slug and all.
+
+        Raises:
+            ValueError: when the payload has no page ID: a null never
+                conflicts, so the row would be inserted again on every
+                load.
+        """
+        if payload.get("fandom_page_id") is None:
+            raise ValueError("A page-ID upsert needs a non-null fandom_page_id")
+        return self._upsert(model, payload=payload, conflict_columns=["fandom_page_id"])
 
     def _upsert_slug_redirect[E: BaseEntityModel](
         self,

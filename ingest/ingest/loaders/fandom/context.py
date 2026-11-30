@@ -1,0 +1,179 @@
+"""What every step of a load shares: its session, counts and IDs."""
+
+import logging
+from collections import Counter
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Final, NotRequired, Protocol, TypedDict
+
+from constants.catalog import IngestReviewReason, SourceKind
+from ingest.runs import RunStats, summarize_error
+from ingest.slugs import SlugPlan, slugify
+from models.ingest_review_item.facade import IngestReviewItemFacade
+
+if TYPE_CHECKING:
+    import uuid
+    from collections.abc import Iterable, Iterator
+    from datetime import datetime
+
+    from sqlalchemy.orm import Session
+
+    from ingest.loaders.fandom_pages import PageMeta, ScannedDump
+
+logger = logging.getLogger(__name__)
+
+KIND: Final = SourceKind.FANDOM_PAGE
+
+
+class ReviewItem(TypedDict):
+    """One review item, before its page's key columns are added."""
+
+    field: str
+    reason: IngestReviewReason
+    value: str
+    page_title: NotRequired[str | None]
+    """Set only when the item names its own title: a failed part,
+    listed site-wide; otherwise the page's title is used."""
+
+
+@dataclass
+class LoadReport:
+    """What a load found, beyond the run's counts."""
+
+    gone_suits: int = 0
+    """Suits with a page ID that no unit page in this dump has."""
+    gone_works: int = 0
+    review_items: Counter[IngestReviewReason] = field(
+        default_factory=Counter[IngestReviewReason]
+    )
+    """The review items written, by reason."""
+
+
+class _Paged(Protocol):
+    @property
+    def page(self) -> PageMeta: ...
+
+
+class LoadContext:
+    """The state a load builds up as its steps run.
+
+    The steps run in decision 15's order, and each reads the IDs the
+    steps before it wrote.
+    """
+
+    def __init__(
+        self,
+        session: Session,
+        stats: RunStats,
+        *,
+        scanned: ScannedDump,
+        retrieved_at: datetime,
+    ) -> None:
+        """Start a load with nothing written yet."""
+        self.session: Session = session
+        self.stats: RunStats = stats
+        self.scanned: ScannedDump = scanned
+        self.retrieved_at: datetime = retrieved_at
+        self.report: LoadReport = LoadReport()
+        self.site_items: list[ReviewItem] = []
+        """Items no single page owns, replaced together in one step."""
+        self.source_ids: dict[int, uuid.UUID] = {}
+        self.continuity_ids: dict[str, uuid.UUID] = {}
+        self.work_ids: dict[int, uuid.UUID] = {}
+        self.suit_ids: dict[int, uuid.UUID] = {}
+        self._reviews: IngestReviewItemFacade = IngestReviewItemFacade(
+            db_session=session
+        )
+
+    def continuity_id(self, era: str | None) -> uuid.UUID | None:
+        """Return the written era's ID; ``None`` for no era."""
+        return self.continuity_ids.get(era_slug(era)) if era else None
+
+    def work_id(self, title: str) -> uuid.UUID | None:
+        """Return the written work a title is, or redirects to."""
+        return self._row_id(title, self.work_ids)
+
+    def suit_id(self, title: str) -> uuid.UUID | None:
+        """Return the written suit a title is, or redirects to."""
+        return self._row_id(title, self.suit_ids)
+
+    def replace_items(self, page: PageMeta | None, items: Iterable[ReviewItem]) -> None:
+        """Replace a page's review items; ``None`` for site-wide ones.
+
+        The caller commits.
+        """
+        written = self._reviews.replace_for_page(
+            source_kind=KIND,
+            fandom_page_id=page.page_id if page else None,
+            items=[
+                {"page_title": page.title if page else None, **item} for item in items
+            ],
+        )
+        self.report.review_items.update(row.reason for row in written)
+
+    def slugged[P: _Paged](
+        self, pages: Iterable[P], plan: SlugPlan
+    ) -> Iterator[tuple[P, str]]:
+        """Yield each page with its planned slug.
+
+        A page the plan has no slug for is listed for review and left
+        out (decision 5), committed before the next is yielded.
+        """
+        for paged in pages:
+            slug = plan.slugs.get(paged.page.page_id)
+            if slug is None:
+                self._skip_unmapped(paged.page)
+                continue
+            yield paged, slug
+
+    def fail(self, page: PageMeta, exc: Exception) -> None:
+        """Roll back a page and list it for review (decision 16).
+
+        The summary is a SQLSTATE and constraint, or a class name:
+        never the message, which can quote the page's text.
+        """
+        self.session.rollback()
+        summary = summarize_error(exc)
+        logger.warning(
+            "Could not load page_id=%s title='%s': %s",
+            page.page_id,
+            page.title,
+            summary,
+        )
+        self.stats.error_count += 1
+        self.replace_items(
+            page,
+            [item(IngestReviewReason.PAGE_FAILED, field_name="page", value=summary)],
+        )
+        self.session.commit()
+
+    def _skip_unmapped(self, page: PageMeta) -> None:
+        """List a page whose title has no slug, and write nothing."""
+        self.replace_items(
+            page,
+            [
+                item(
+                    IngestReviewReason.UNMAPPED_TITLE,
+                    field_name="title",
+                    value=page.title,
+                )
+            ],
+        )
+        self.session.commit()
+
+    def _row_id(self, title: str, ids: dict[int, uuid.UUID]) -> uuid.UUID | None:
+        ref = self.scanned.resolve(title)
+        return ids.get(ref.page_id) if ref else None
+
+
+def item(reason: IngestReviewReason, *, field_name: str, value: str) -> ReviewItem:
+    """Build a review item for one offending value."""
+    return {"field": field_name, "reason": reason, "value": value}
+
+
+def era_slug(era: str) -> str:
+    """Return an era's slug; ``""`` for one that has none.
+
+    An era with no slug was listed for review and has no row, so the
+    empty slug finds nothing.
+    """
+    return slugify(era) or ""

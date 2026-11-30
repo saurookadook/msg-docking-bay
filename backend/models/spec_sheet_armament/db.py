@@ -8,7 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from constants.catalog import ArmamentMount
 from constants.db_types import ARMAMENT_MOUNT_DB_TYPE
 from db.base_db import JunctionBaseDB
-from models.mixins.checks import not_empty, ordered_range, positive
+from models.mixins.checks import not_empty, ordered_range, positive_unless_range
 from models.mixins.db import CreatedAtDB
 
 
@@ -33,7 +33,10 @@ class SpecSheetArmamentDB(JunctionBaseDB, CreatedAtDB):
     """The infobox's ``~`` note on this entry, kept as written."""
     quantity_max: Mapped[int | None]
     quantity_min: Mapped[int | None]
-    """The count before the item in the infobox; a range sets both."""
+    """The count before the item in the infobox; a range sets both.
+
+    Zero only starts a range: ``0-2`` is "up to two".
+    """
     spec_sheet_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("spec_sheets.id", ondelete="CASCADE"),
         primary_key=True,
@@ -44,5 +47,5 @@ class SpecSheetArmamentDB(JunctionBaseDB, CreatedAtDB):
     __table_args__ = (
         not_empty("note"),
         *ordered_range("quantity_min", "quantity_max", name="quantities"),
-        positive("quantity_min"),
+        positive_unless_range(low="quantity_min", high="quantity_max"),
     )

@@ -1,0 +1,236 @@
+{
+  "standards": [
+    {
+      "slug": "py",
+      "path": "docs/standards/python/python.md",
+      "id_pattern": "^\\*\\*(PY-\\d+)\\b",
+      "files": [
+        "backend/*.py",
+        "ingest/*.py",
+        "ingest/pyproject.toml"
+      ]
+    },
+    {
+      "slug": "pyd",
+      "path": "docs/standards/python/pydantic.md",
+      "id_pattern": "^\\*\\*(PYD-\\d+)\\b",
+      "files": [
+        "backend/models/*/entity.py",
+        "backend/models/*/facade.py",
+        "ingest/ingest/runs.py",
+        "ingest/ingest/slugs.py",
+        "ingest/ingest/loaders/*.py",
+        "ingest/ingest/parsers/*.py",
+        "ingest/ingest/services/*.py",
+        "ingest/ingest/value_object.py"
+      ]
+    },
+    {
+      "slug": "sqla",
+      "path": "docs/standards/python/sqlalchemy.md",
+      "id_pattern": "^\\*\\*(SQLA-\\d+)\\b",
+      "files": [
+        "backend/models/*.py",
+        "backend/constants/db_types.py",
+        "ingest/ingest/loaders/fandom/*.py",
+        "ingest/ingest/runs.py",
+        "ingest/ingest/commands/fandom.py"
+      ]
+    },
+    {
+      "slug": "alem",
+      "path": "docs/standards/python/alembic.md",
+      "id_pattern": "^\\*\\*(ALEM-\\d+)\\b",
+      "files": [
+        "backend/db/migrations/*.py",
+        "backend/models/mixins/checks.py",
+        "backend/constants/db_types.py"
+      ]
+    },
+    {
+      "slug": "pytest",
+      "path": "docs/standards/python/pytest.md",
+      "id_pattern": "^\\*\\*(PYTEST-\\d+)\\b",
+      "files": [
+        "backend/*/_tests/*.py",
+        "backend/_factories/*.py",
+        "ingest/ingest/_tests/*.py"
+      ]
+    },
+    {
+      "slug": "rdb",
+      "path": "docs/standards/relational-databases.md",
+      "id_pattern": "^\\*\\*(RDB-\\d+)\\b",
+      "files": [
+        "backend/models/*/db.py",
+        "backend/models/*/facade.py",
+        "backend/models/mixins/*.py",
+        "backend/db/migrations/*.py",
+        "ingest/ingest/loaders/fandom/*.py"
+      ]
+    },
+    {
+      "slug": "pg",
+      "path": "docs/standards/postgresql.md",
+      "id_pattern": "^\\*\\*(PG-\\d+)\\b",
+      "files": [
+        "backend/db/migrations/*.py",
+        "backend/models/*/db.py",
+        "backend/models/mixins/checks.py",
+        "backend/models/base/facade.py",
+        "backend/constants/db_types.py"
+      ]
+    },
+    {
+      "slug": "soup",
+      "path": "docs/standards/python/beautiful-soup.md",
+      "id_pattern": "^\\*\\*(SOUP-\\d+)\\b",
+      "files": [
+        "ingest/ingest/services/*.py",
+        "ingest/ingest/parsers/*.py",
+        "ingest/ingest/loaders/fandom_pages.py",
+        "ingest/ingest/_tests/parsers/*.py",
+        "ingest/ingest/_tests/services/*.py",
+        "ingest/ingest/_tests/dumps.py"
+      ]
+    },
+    {
+      "slug": "env",
+      "path": "docs/standards/docker-and-environment.md",
+      "id_pattern": "^\\*\\*(ENV-\\d+)\\b",
+      "files": [
+        "ingest/Dockerfile"
+      ]
+    },
+    {
+      "slug": "mono",
+      "path": "docs/standards/monorepo.md",
+      "id_pattern": "^\\*\\*(MONO-\\d+)\\b",
+      "files": [
+        "backend/models/*/entity.py",
+        "ingest/pyproject.toml"
+      ]
+    },
+    {
+      "slug": "git",
+      "path": "docs/standards/git-workflow.md",
+      "id_pattern": "^\\*\\*(GIT-\\d+)\\b",
+      "files": "pr"
+    },
+    {
+      "slug": "cc",
+      "path": "COMMIT_CONVENTIONS.md",
+      "rules": [
+        {
+          "id": "cc-1",
+          "lines": "8-24"
+        },
+        {
+          "id": "cc-2",
+          "lines": "25-45"
+        },
+        {
+          "id": "cc-3",
+          "lines": "46-65"
+        },
+        {
+          "id": "cc-4",
+          "lines": "66-72"
+        },
+        {
+          "id": "cc-5",
+          "lines": "73-78"
+        },
+        {
+          "id": "cc-6",
+          "lines": "79-87"
+        },
+        {
+          "id": "cc-7",
+          "lines": "88-95"
+        },
+        {
+          "id": "cc-8",
+          "lines": "96-100"
+        }
+      ],
+      "files": "pr"
+    },
+    {
+      "slug": "bclaude",
+      "path": "backend/CLAUDE.md",
+      "rules": [
+        {
+          "id": "bclaude-1",
+          "lines": "1-8"
+        },
+        {
+          "id": "bclaude-2",
+          "lines": "16-36"
+        }
+      ],
+      "files": [
+        "backend/*"
+      ]
+    },
+    {
+      "slug": "iclaude",
+      "path": "ingest/CLAUDE.md",
+      "rules": [
+        {
+          "id": "iclaude-1",
+          "lines": "16-18"
+        },
+        {
+          "id": "iclaude-2",
+          "lines": "19-23"
+        },
+        {
+          "id": "iclaude-3",
+          "lines": "24-27"
+        },
+        {
+          "id": "iclaude-4",
+          "lines": "28-29"
+        },
+        {
+          "id": "iclaude-5",
+          "lines": "30-34"
+        },
+        {
+          "id": "iclaude-6",
+          "lines": "36-52"
+        }
+      ],
+      "files": [
+        "ingest/*",
+        "backend/models/*/facade.py",
+        "backend/models/ingest_review_item/*.py"
+      ]
+    },
+    {
+      "slug": "mdl",
+      "path": "~/.claude/projects/-Users-andysbrain-Development-Personal-Projects-msg-docking-bay/memory/markdownlint-my-markdown.md",
+      "rules": [
+        {
+          "id": "mdl-1",
+          "lines": "1-30"
+        }
+      ],
+      "files": [
+        "docs/plans/*.md",
+        "ingest/CLAUDE.md"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "path": "docs/standards/README.md",
+      "reason": "index only"
+    },
+    {
+      "path": "docs/standards/python/README.md",
+      "reason": "index and reading conventions only"
+    }
+  ]
+}

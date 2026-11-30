@@ -8,7 +8,7 @@ from sqlalchemy import ColumnElement, SQLColumnExpression, case, func, or_, sele
 from sqlalchemy.orm import aliased, joinedload
 
 from constants.catalog import WorkType
-from models.base.facade import BaseFacade, SlugColumns
+from models.base.facade import BaseFacade, SlugColumns, SlugKey
 from models.base.page import Page
 from models.continuity.db import ContinuityDB
 from models.source.entity import SourceCitationEntity
@@ -22,6 +22,8 @@ from models.work.entity import (
 )
 from models.work_relation.db import WorkRelationDB
 from models.work_relation.entity import WorkRelationEntity
+from models.work_short_name.db import WorkShortNameDB
+from models.work_short_name.entity import WorkShortNameEntity
 from models.work_slug_redirect.db import WorkSlugRedirectDB
 from models.work_slug_redirect.entity import WorkSlugRedirectEntity
 
@@ -137,6 +139,22 @@ class WorkFacade(BaseFacade):
         work = self._upsert(WorkDB, payload=payload, conflict_columns=["slug"])
         return WorkEntity.model_validate(work)
 
+    def create_or_update_by_page_id(self, *, payload: Mapping[str, Any]) -> WorkEntity:
+        """Upsert on the Gundam Wiki page ID (D2, SQLA-25).
+
+        A renamed page updates its row in place, slug and all.
+
+        Raises:
+            ValueError: The payload has no ``fandom_page_id``, or a
+                key that is not a column (SQLA-26).
+        """
+        row = self._upsert_by_page_id(WorkDB, payload=payload)
+        return WorkEntity.model_validate(row)
+
+    def get_slug_keys(self) -> list[SlugKey]:
+        """Return each row's ID, page ID and slug, by slug (D2)."""
+        return self._get_slug_keys(WorkDB.id, WorkDB.fandom_page_id, WorkDB.slug)
+
     def create_or_update_relation(
         self, *, payload: Mapping[str, Any]
     ) -> WorkRelationEntity:
@@ -147,6 +165,19 @@ class WorkFacade(BaseFacade):
             conflict_columns=["from_work_id", "relation_type", "to_work_id"],
         )
         return WorkRelationEntity.model_validate(relation)
+
+    def create_or_update_short_name(
+        self, *, payload: Mapping[str, Any]
+    ) -> WorkShortNameEntity:
+        """Upsert a short name on its text, pointing it at a work.
+
+        A short name names one work (``work_short_names``), so a rerun
+        that finds it on another work's page repoints it.
+        """
+        short_name = self._upsert(
+            WorkShortNameDB, payload=payload, conflict_columns=["short_name"]
+        )
+        return WorkShortNameEntity.model_validate(short_name)
 
     def create_or_update_slug_redirect(
         self, *, payload: Mapping[str, Any]
