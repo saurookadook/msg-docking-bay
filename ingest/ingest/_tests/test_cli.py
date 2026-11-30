@@ -108,29 +108,40 @@ class TestStatus:
 
 
 class TestFandomSeed:
-    def test_seeds_the_catalog_and_records_the_run(
-        self,
-        tmp_path: Path,
-        test_db_session: Session,
-        run_sessions: SessionFactory,
-        capsys: pytest.CaptureFixture[str],
-        saved_xml: str,
-    ) -> None:
+    @pytest.fixture
+    def seeded(
+        self, tmp_path: Path, run_sessions: SessionFactory, saved_xml: str
+    ) -> int:
+        """Seed from the 23 saved pages; return the exit status."""
         dump = pack_dump(tmp_path, saved_xml, modified_at=DUMP_MADE_AT)
+        return main(["fandom", "seed", str(dump)], session_factory=run_sessions)
 
-        assert main(["fandom", "seed", str(dump)], session_factory=run_sessions) == 0
-
-        out = capsys.readouterr().out
+    def test_records_the_run(self, test_db_session: Session, seeded: int) -> None:
+        """Every saved page is seen, and none fails."""
         run = test_db_session.scalars(select(IngestRunDB)).one()
+        assert seeded == 0
         assert (run.status, run.pages_seen, run.error_count) == (
             IngestRunStatus.SUCCEEDED,
             23,
             0,
         )
         assert run.watermark_at == NEWEST_SAVED_REVISION
+
+    def test_seeds_the_catalog(self, test_db_session: Session, seeded: int) -> None:
+        """11 of the 23 saved pages are units of a type in scope.
+
+        The rest are a fighter and a ship, three works, four parts, two
+        redirects and a template.
+        """
         assert (
             test_db_session.scalar(select(func.count()).select_from(MobileSuitDB)) == 11
         )
+
+    def test_prints_its_counts(
+        self, capsys: pytest.CaptureFixture[str], seeded: int
+    ) -> None:
+        """``capsys`` comes first, so it captures the seed's output."""
+        out = capsys.readouterr().out
         assert "Pages seen" in out
         assert "unresolved_name" in out
         assert "0 suits, 0 works" in out

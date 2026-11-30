@@ -2,7 +2,7 @@
 
 import itertools
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -163,6 +163,28 @@ def load_self_linked_nu(load: Load) -> None:
             )
         )
     )
+
+
+def fail_for(
+    mocker: MockerFixture,
+    facade: type[object],
+    method: str,
+    *,
+    when: Callable[[Mapping[str, Any]], bool],
+) -> None:
+    """Make a facade method raise for the payloads ``when`` picks.
+
+    Every other payload is written as usual. The message stands in
+    for page text, which the review list must never hold.
+    """
+    real = getattr(facade, method)
+
+    def failing(self: object, *, payload: Mapping[str, Any]) -> object:
+        if when(payload):
+            raise RuntimeError("the page's text")
+        return real(self, payload=payload)
+
+    mocker.patch.object(facade, method, failing)
 
 
 def fresh(session: Session) -> Session:
@@ -507,14 +529,14 @@ class TestFailingPages:
     @pytest.fixture
     def failing_gundam_appearances(self, mocker: MockerFixture) -> Iterator[None]:
         """Fail the RX-78-2's page after its suit row and sheets."""
-        real = MobileSuitFacade.create_or_update_appearance
-
-        def appearance(self: MobileSuitFacade, *, payload: dict[str, Any]) -> object:
-            if payload["first_episode"] == 1 and payload["last_episode"] == 43:
-                raise RuntimeError("the page's text")
-            return real(self, payload=payload)
-
-        mocker.patch.object(MobileSuitFacade, "create_or_update_appearance", appearance)
+        fail_for(
+            mocker,
+            MobileSuitFacade,
+            "create_or_update_appearance",
+            when=lambda payload: (
+                (payload["first_episode"], payload["last_episode"]) == (1, 43)
+            ),
+        )
         yield
         mocker.stopall()
 
@@ -567,14 +589,14 @@ class TestFailingPages:
         saved_xml: str,
     ) -> None:
         """Lineage needs every suit written, so it commits after."""
-        real = MobileSuitFacade.create_or_update_relation
-
-        def relation(self: MobileSuitFacade, *, payload: dict[str, Any]) -> object:
-            if payload["relation_type"] is MobileSuitRelationType.VARIANT_OF:
-                raise RuntimeError
-            return real(self, payload=payload)
-
-        mocker.patch.object(MobileSuitFacade, "create_or_update_relation", relation)
+        fail_for(
+            mocker,
+            MobileSuitFacade,
+            "create_or_update_relation",
+            when=lambda payload: (
+                payload["relation_type"] is MobileSuitRelationType.VARIANT_OF
+            ),
+        )
 
         stats, _ = load(saved_xml)
 
@@ -596,14 +618,12 @@ class TestFailingPages:
         mocker: MockerFixture,
         saved_xml: str,
     ) -> None:
-        real = MobileSuitFacade.create_or_update_by_page_id
-
-        def upsert(self: MobileSuitFacade, *, payload: dict[str, Any]) -> object:
-            if payload["fandom_page_id"] == 2586:
-                raise RuntimeError
-            return real(self, payload=payload)
-
-        mocker.patch.object(MobileSuitFacade, "create_or_update_by_page_id", upsert)
+        fail_for(
+            mocker,
+            MobileSuitFacade,
+            "create_or_update_by_page_id",
+            when=lambda payload: payload["fandom_page_id"] == 2586,
+        )
 
         stats, _ = load(saved_xml)
 
@@ -647,14 +667,12 @@ class TestFailingPages:
         mocker: MockerFixture,
         saved_xml: str,
     ) -> None:
-        real = ArmamentFacade.create_or_update_by_page_id
-
-        def upsert(self: ArmamentFacade, *, payload: dict[str, Any]) -> object:
-            if payload["fandom_page_id"] == 2405:
-                raise RuntimeError
-            return real(self, payload=payload)
-
-        mocker.patch.object(ArmamentFacade, "create_or_update_by_page_id", upsert)
+        fail_for(
+            mocker,
+            ArmamentFacade,
+            "create_or_update_by_page_id",
+            when=lambda payload: payload["fandom_page_id"] == 2405,
+        )
 
         stats, _ = load(saved_xml)
 

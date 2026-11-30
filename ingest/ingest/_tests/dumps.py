@@ -42,7 +42,12 @@ def saved_pages_xml() -> str:
 
 @cache
 def saved_page_text(title: str) -> str:
-    """Return one saved page's wikitext, by its exact title."""
+    """Return one saved page's wikitext, by its exact title.
+
+    Raises:
+        KeyError: No saved page has that title; the fixture's titles
+            are listed in its file, ``_fixtures/fandom/pages.xml.gz``.
+    """
     namespace = "{http://www.mediawiki.org/xml/export-0.11/}"
     for page in ET.fromstring(saved_pages_xml()).iter(f"{namespace}page"):
         if page.findtext(f"{namespace}title") == title:
@@ -58,8 +63,8 @@ def pack_dump(folder: Path, xml: str, *, modified_at: datetime) -> Path:
     """
     entry = folder / ENTRY_NAME
     entry.write_text(xml, encoding="utf-8")
-    stamp = modified_at.timestamp()
-    os.utime(entry, (stamp, stamp))
+    modified_at_s = modified_at.timestamp()
+    os.utime(entry, (modified_at_s, modified_at_s))
     archive = folder / "gundam_pages_current.xml.7z"
     with py7zr.SevenZipFile(archive, "w") as dump:
         dump.write(entry, arcname=ENTRY_NAME)

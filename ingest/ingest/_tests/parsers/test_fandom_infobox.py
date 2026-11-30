@@ -328,7 +328,7 @@ class TestSeries:
         )
 
 
-class TestValues:
+class TestParseNumber:
     @pytest.mark.parametrize(
         ("value", "number"),
         [
@@ -345,6 +345,8 @@ class TestValues:
     def test_parse_number(self, value: str, number: float | None) -> None:
         assert parse_number(value) == number
 
+
+class TestTotalThrust:
     @pytest.mark.parametrize(
         ("value", "total"),
         [
@@ -366,6 +368,8 @@ class TestValues:
     def test_total_thrust(self, value: str, total: float | None) -> None:
         assert total_thrust(value) == total
 
+
+class TestSheetValues:
     def test_reads_a_speed_in_knots(self) -> None:
         infobox = parse_mobile_weapon(
             title="Boat", text="{{Infobox/Mobile Weapon|type=Suit|maxspeed=45~knots}}"
@@ -386,6 +390,8 @@ class TestValues:
         assert infobox.sheets[0].values == {}
         assert infobox.sheets[1].values == pytest.approx({"gross_weight_kg": 60000.0})
 
+
+class TestParseDate:
     @pytest.mark.parametrize(
         ("value", "parsed"),
         [("1979-04-07", date(1979, 4, 7)), ("1979", None), ("TBA", None), ("", None)],
@@ -393,6 +399,8 @@ class TestValues:
     def test_parse_date(self, value: str, parsed: date | None) -> None:
         assert parse_date(value) == parsed
 
+
+class TestEras:
     @pytest.mark.parametrize(
         ("value", "era"),
         [
@@ -420,6 +428,8 @@ class TestValues:
     def test_parent_era(self, era: str, parent: str | None) -> None:
         assert parent_era(era) == parent
 
+
+class TestSplitModelNumber:
     @pytest.mark.parametrize(
         ("title", "split"),
         [
@@ -437,6 +447,8 @@ class TestValues:
     ) -> None:
         assert split_model_number(title) == split
 
+
+class TestLineage:
     @pytest.mark.parametrize(
         ("lineage", "relation"),
         [

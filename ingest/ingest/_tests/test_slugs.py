@@ -24,8 +24,10 @@ class TestSlugify:
     @pytest.mark.parametrize(
         ("title", "slug"),
         [
+            # ASCII titles: punctuation becomes a word break.
             ("RX-78-2 Gundam", "rx-78-2-gundam"),
             ("Mobile Suit Gundam: The Origin", "mobile-suit-gundam-the-origin"),
+            # Greek letters and symbols, by their English names.
             (f"RX-93 {NU} Gundam", "rx-93-nu-gundam"),
             (f"RX-93-{NU}2 Hi-{NU} Gundam", "rx-93-nu2-hi-nu-gundam"),
             (f"MSZ-010 {ZETA}{ZETA} Gundam", "msz-010-zetazeta-gundam"),
@@ -34,6 +36,7 @@ class TestSlugify:
                 "ZGMF-X19A \N{INFINITY} Justice Gundam",
                 "zgmf-x19a-infinite-justice-gundam",
             ),
+            # Full-width forms fold to ASCII (NFKC).
             (
                 (
                     "RX-79\N{FULLWIDTH LEFT SQUARE BRACKET}G"
@@ -41,8 +44,10 @@ class TestSlugify:
                 ),
                 "rx-79-g-gundam-ground-type",
             ),
+            # Diacritics drop (NFKD).
             ("AMX-014 Döven Wolf", "amx-014-doven-wolf"),
             ("MS-18E Kämpfer", "ms-18e-kampfer"),
+            # Non-ASCII punctuation is a word break too.
             (
                 (
                     "RGM-79N GM Custom \N{LEFT ANGLE BRACKET}Silver Haze"

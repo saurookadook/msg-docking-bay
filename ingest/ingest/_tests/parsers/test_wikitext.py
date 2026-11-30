@@ -77,6 +77,7 @@ class TestEntries:
         ("raw", "expected"),
         [
             ("Beam Rifle", Entry(name="Beam Rifle")),
+            # Counts, with a multiplication sign or a letter x.
             (
                 "2 × Beam Saber~2 x Beam Javelin",  # noqa: RUF001 - the wiki's sign
                 Entry(
@@ -89,6 +90,7 @@ class TestEntries:
                 "1-2 x Hyper Bazooka",
                 Entry(name="Hyper Bazooka", quantity=Quantity(low=1, high=2)),
             ),
+            # Series tags, one or a chain.
             ("Amuro Ray [MSG]", Entry(name="Amuro Ray", tags=("MSG",))),
             (
                 "Sergeant [MSG]/[MSG I]",
@@ -98,15 +100,20 @@ class TestEntries:
                 "Beam Magnum[Gundam Build Divers Re:RISE]",
                 Entry(name="Beam Magnum", tags=("Gundam Build Divers Re:RISE",)),
             ),
+            # Notes, after the first ~.
             (
                 "Mobile Suit Gundam~1~43",
                 Entry(name="Mobile Suit Gundam", note="1~43"),
             ),
             ("MS-09 Dom~V", Entry(name="MS-09 Dom", note="V")),
             ("Emptied~", Entry(name="Emptied")),
+            # Page;Label links.
             (
                 "Gundarium Alloy;Gundarium γ Alloy",  # noqa: RUF001 - a real name
-                Entry(name="Gundarium γ Alloy", page="Gundarium Alloy"),  # noqa: RUF001
+                Entry(
+                    name="Gundarium γ Alloy",  # noqa: RUF001 - the same real name
+                    page="Gundarium Alloy",
+                ),
             ),
             (
                 "Char Aznable;Quattro Bajeena [MSZG]~Define",
@@ -118,7 +125,10 @@ class TestEntries:
                 ),
             ),
             ("Randy (GBD);", Entry(name="Randy (GBD)", page="Randy (GBD)")),
+            # A number with no x is part of the name.
             ("1 Xeku Eins", Entry(name="1 Xeku Eins")),
+            # Zero may start a range ("up to two"); a count of zero, or
+            # a range that runs backwards, counts nothing: no quantity.
             (
                 "0-2 x Vulcan Gun",
                 Entry(name="Vulcan Gun", quantity=Quantity(low=0, high=2)),
