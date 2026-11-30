@@ -114,16 +114,12 @@ def _parents(
         if name is None:
             continue
         page_id = organization.page.page_id
-        ref = context.scanned.resolve(name)
-        if ref is None:
-            reason = IngestReviewReason.UNRESOLVED_NAME
-        elif context.page_kinds.get(ref.page_id) is not PageKind.ORGANIZATION:
-            reason = IngestReviewReason.UNEXPECTED_KIND
-        else:
-            parents[page_id] = ref.page_id
+        parent = context.page_of_kind(
+            name, PageKind.ORGANIZATION, field_name=FIELD_NAME, items=items[page_id]
+        )
+        if parent is not None:
+            parents[page_id] = parent
             names[page_id] = name
-            continue
-        items[page_id].append(item(reason, field_name=FIELD_NAME, value=name))
     for page_id in _in_cycles(parents):
         items[page_id].append(
             item(

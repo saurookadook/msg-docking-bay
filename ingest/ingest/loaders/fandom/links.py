@@ -66,7 +66,7 @@ class LinkWriter:
         source_id = context.source_ids[unit.page.page_id]
         works: dict[uuid.UUID, set[uuid.UUID]] = {}
         for claim in unit.infobox.pilots:
-            character_id = self._row_id(
+            character_id = self._linked_id(
                 claim.name,
                 kind=PageKind.CHARACTER,
                 ids=context.character_ids,
@@ -102,7 +102,7 @@ class LinkWriter:
         source_id = context.source_ids[unit.page.page_id]
         works: dict[tuple[uuid.UUID, MobileSuitOrganizationRole], set[uuid.UUID]] = {}
         for role, claim in unit.infobox.organizations:
-            organization_id = self._row_id(
+            organization_id = self._linked_id(
                 claim.name,
                 kind=PageKind.ORGANIZATION,
                 ids=context.organization_ids,
@@ -170,7 +170,7 @@ class LinkWriter:
             )
             context.stats.rows_written += 1
 
-    def _row_id(
+    def _linked_id(
         self,
         name: str,
         *,
@@ -184,15 +184,10 @@ class LinkWriter:
         ``None`` too for a page of the right kind with no row: its own
         page's items say why.
         """
-        ref = self.context.scanned.resolve(name)
-        if ref is None:
-            reason = IngestReviewReason.UNRESOLVED_NAME
-        elif self.context.page_kinds.get(ref.page_id) is not kind:
-            reason = IngestReviewReason.UNEXPECTED_KIND
-        else:
-            return ids.get(ref.page_id)
-        items.append(item(reason, field_name=field_name, value=name))
-        return None
+        page_id = self.context.page_of_kind(
+            name, kind, field_name=field_name, items=items
+        )
+        return ids.get(page_id) if page_id is not None else None
 
     def _works(
         self,

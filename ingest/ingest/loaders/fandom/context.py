@@ -126,6 +126,29 @@ class LoadContext:
         """Return the written suit a title is, or redirects to."""
         return self._row_id(title, self.suit_ids)
 
+    def page_of_kind(
+        self,
+        name: str,
+        kind: PageKind,
+        *,
+        field_name: str,
+        items: list[ReviewItem],
+    ) -> int | None:
+        """Return the page a name reaches, when it is a ``kind`` page.
+
+        Otherwise list the name in ``items``: ``unresolved_name`` for a
+        name with no page, ``unexpected_kind`` for another kind's page.
+        """
+        ref = self.scanned.resolve(name)
+        if ref is None:
+            reason = IngestReviewReason.UNRESOLVED_NAME
+        elif self.page_kinds.get(ref.page_id) is not kind:
+            reason = IngestReviewReason.UNEXPECTED_KIND
+        else:
+            return ref.page_id
+        items.append(item(reason, field_name=field_name, value=name))
+        return None
+
     def appearance_work_ids(
         self, appearances: Iterable[Appearance], items: list[ReviewItem]
     ) -> list[uuid.UUID]:
