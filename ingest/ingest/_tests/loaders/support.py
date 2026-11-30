@@ -1,0 +1,183 @@
+"""What the Gundam Wiki loader's tests share: pages, reads, checks.
+
+The fixtures that load a dump are in this folder's ``conftest.py``.
+"""
+
+import re
+from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Any
+
+from sqlalchemy import func, select
+
+from constants.catalog import IngestReviewReason, MobileSuitRelationType
+from ingest._tests.dumps import page_xml, saved_pages_xml
+from ingest.loaders.fandom import LoadReport
+from ingest.runs import RunStats
+from models.armament.db import ArmamentDB
+from models.continuity.db import ContinuityDB
+from models.ingest_review_item.db import IngestReviewItemDB
+from models.mobile_suit.db import MobileSuitDB
+from models.mobile_suit_appearance.db import MobileSuitAppearanceDB
+from models.mobile_suit_relation.db import MobileSuitRelationDB
+from models.mobile_suit_slug_redirect.db import MobileSuitSlugRedirectDB
+from models.powerplant.db import PowerplantDB
+from models.source.db import SourceDB
+from models.spec_sheet.db import SpecSheetDB
+from models.spec_sheet_armament.db import SpecSheetArmamentDB
+from models.work.db import WorkDB
+from models.work_short_name.db import WorkShortNameDB
+from models.work_slug_redirect.db import WorkSlugRedirectDB
+
+if TYPE_CHECKING:
+    from pytest_mock import MockerFixture
+    from sqlalchemy.orm import Session
+
+    from db.base_db import RootDB
+
+MADE_AT = datetime(2026, 11, 15, 23, 31, 33, tzinfo=UTC)
+NEWEST_SAVED_REVISION = datetime(2026, 11, 11, 9, 38, 35, tzinfo=UTC)
+NU = "\N{GREEK SMALL LETTER NU}"
+
+type Load = Callable[[str], tuple[RunStats, LoadReport]]
+
+
+def with_pages(*pages: str, xml: str | None = None) -> str:
+    """Return the saved pages with more pages appended."""
+    base = saved_pages_xml() if xml is None else xml
+    return base.replace("</mediawiki>", "".join(pages) + "</mediawiki>")
+
+
+def without_page(title: str) -> str:
+    pattern = rf"<page>\s*<title>{re.escape(title)}</title>.*?</page>"
+    xml, removed = re.subn(pattern, "", saved_pages_xml(), flags=re.DOTALL)
+    assert removed == 1
+    return xml
+
+
+def renamed(*, old: str, new: str) -> str:
+    return saved_pages_xml().replace(f"<title>{old}</title>", f"<title>{new}</title>")
+
+
+def unit_page(page_id: int, *, title: str, fields: str) -> str:
+    text = f"{{{{Infobox/Mobile Weapon\n|type=Suit\n{fields}\n}}}}"
+    return page_xml(
+        page_id=page_id,
+        title=title,
+        revisions=[(page_id, "2026-01-01T00:00:00Z", text)],
+    )
+
+
+def series_page(page_id: int, *, title: str, fields: str) -> str:
+    text = f"{{{{Infobox/Gundam/Series\n{fields}\n}}}}"
+    return page_xml(
+        page_id=page_id,
+        title=title,
+        revisions=[(page_id, "2026-01-01T00:00:00Z", text)],
+    )
+
+
+def redirect_page(page_id: int, *, title: str, target: str) -> str:
+    return page_xml(
+        page_id=page_id,
+        title=title,
+        redirect_to=target,
+        revisions=[(page_id, "2026-01-01T00:00:00Z", f"#REDIRECT [[{target}]]")],
+    )
+
+
+def fail_for(
+    mocker: MockerFixture,
+    facade: type[object],
+    method: str,
+    *,
+    when: Callable[[Mapping[str, Any]], bool],
+) -> None:
+    """Make a facade method raise for the payloads ``when`` picks.
+
+    Every other payload is written as usual. The message stands in
+    for page text, which the review list must never hold.
+    """
+    real = getattr(facade, method)
+
+    def failing(self: object, *, payload: Mapping[str, Any]) -> object:
+        if when(payload):
+            raise RuntimeError("the page's text")
+        return real(self, payload=payload)
+
+    mocker.patch.object(facade, method, failing)
+
+
+def fresh(session: Session) -> Session:
+    """Drop cached rows, so reads see what the loads wrote."""
+    session.expire_all()
+    return session
+
+
+def suit(session: Session, slug: str) -> MobileSuitDB:
+    return (
+        fresh(session)
+        .scalars(select(MobileSuitDB).where(MobileSuitDB.slug == slug))
+        .one()
+    )
+
+
+def count(session: Session, model: type[RootDB]) -> int:
+    return fresh(session).scalar(select(func.count()).select_from(model)) or 0
+
+
+def review_items(
+    session: Session,
+) -> set[tuple[int | None, str, IngestReviewReason, str]]:
+    return {
+        (item.fandom_page_id, item.field, item.reason, item.value)
+        for item in fresh(session).scalars(select(IngestReviewItemDB))
+    }
+
+
+def relations(session: Session) -> set[tuple[str, MobileSuitRelationType, str]]:
+    slugs = {row.id: row.slug for row in fresh(session).scalars(select(MobileSuitDB))}
+    return {
+        (
+            slugs[row.from_mobile_suit_id],
+            row.relation_type,
+            slugs[row.to_mobile_suit_id],
+        )
+        for row in session.scalars(select(MobileSuitRelationDB))
+    }
+
+
+def snapshot(session: Session) -> dict[str, int | datetime | None]:
+    """Every count, and when each timestamped table last changed."""
+    fresh(session)
+    counted = (
+        ArmamentDB,
+        ContinuityDB,
+        IngestReviewItemDB,
+        MobileSuitAppearanceDB,
+        MobileSuitDB,
+        MobileSuitRelationDB,
+        MobileSuitSlugRedirectDB,
+        PowerplantDB,
+        SourceDB,
+        SpecSheetArmamentDB,
+        SpecSheetDB,
+        WorkDB,
+        WorkShortNameDB,
+        WorkSlugRedirectDB,
+    )
+    state: dict[str, int | datetime | None] = {
+        model.__tablename__: count(session, model) for model in counted
+    }
+    for model in (
+        ArmamentDB,
+        ContinuityDB,
+        MobileSuitDB,
+        SourceDB,
+        SpecSheetDB,
+        WorkDB,
+    ):
+        state[f"{model.__tablename__}.updated_at"] = session.scalar(
+            select(func.max(model.updated_at))
+        )
+    return state

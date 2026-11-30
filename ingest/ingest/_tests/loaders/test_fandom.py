@@ -1,10 +1,7 @@
 """Load the saved pages (SOUP-14) into the test database."""
 
-import itertools
-import re
-from collections.abc import Callable, Iterator, Mapping
-from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any
+from collections.abc import Iterator
+from typing import TYPE_CHECKING
 
 import pytest
 from sqlalchemy import func, select
@@ -16,11 +13,28 @@ from constants.catalog import (
     MobileSuitRelationType,
     WorkType,
 )
-from ingest._tests.dumps import pack_dump, page_xml, saved_pages_xml
-from ingest.loaders.fandom import NOTE_MAX_LENGTH, LoadReport, load_dump
-from ingest.loaders.fandom_pages import scan
-from ingest.runs import RunStats, SessionFactory
-from ingest.services.fandom_dump import open_dump
+from ingest._tests.dumps import page_xml
+from ingest._tests.loaders.support import (
+    MADE_AT,
+    NEWEST_SAVED_REVISION,
+    NU,
+    Load,
+    count,
+    fail_for,
+    fresh,
+    redirect_page,
+    relations,
+    renamed,
+    review_items,
+    series_page,
+    snapshot,
+    suit,
+    unit_page,
+    with_pages,
+    without_page,
+)
+from ingest.loaders.fandom import NOTE_MAX_LENGTH, LoadReport
+from ingest.runs import RunStats
 from models.armament.db import ArmamentDB
 from models.armament.facade import ArmamentFacade
 from models.continuity.db import ContinuityDB
@@ -28,7 +42,6 @@ from models.ingest_review_item.db import IngestReviewItemDB
 from models.mobile_suit.db import MobileSuitDB
 from models.mobile_suit.facade import MobileSuitFacade
 from models.mobile_suit_appearance.db import MobileSuitAppearanceDB
-from models.mobile_suit_relation.db import MobileSuitRelationDB
 from models.mobile_suit_slug_redirect.db import MobileSuitSlugRedirectDB
 from models.powerplant.db import PowerplantDB
 from models.source.db import SourceDB
@@ -40,18 +53,8 @@ from models.work_short_name.db import WorkShortNameDB
 from models.work_slug_redirect.db import WorkSlugRedirectDB
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from pytest_mock import MockerFixture
     from sqlalchemy.orm import Session
-
-    from db.base_db import RootDB
-
-MADE_AT = datetime(2026, 11, 15, 23, 31, 33, tzinfo=UTC)
-NEWEST_SAVED_REVISION = datetime(2026, 11, 11, 9, 38, 35, tzinfo=UTC)
-NU = "\N{GREEK SMALL LETTER NU}"
-
-type Load = Callable[[str], tuple[RunStats, LoadReport]]
 
 UNIT_SLUGS = {
     "gat-x105b-fp-build-strike-gundam-full-package",
@@ -67,76 +70,6 @@ UNIT_SLUGS = {
     "rx-93-nu-gundam",
     "system-turn-a-99-turn-a-gundam",
 }
-
-
-@pytest.fixture
-def load(tmp_path: Path, run_sessions: SessionFactory) -> Load:
-    """Return a loader of export XML, packed and read as a real dump."""
-    folders = itertools.count()
-
-    def run(xml: str) -> tuple[RunStats, LoadReport]:
-        folder = tmp_path / str(next(folders))
-        folder.mkdir()
-        with open_dump(pack_dump(folder, xml, modified_at=MADE_AT)) as dump:
-            scanned = scan(dump.pages())
-            retrieved_at = dump.retrieved_at
-        stats = RunStats()
-        with run_sessions() as session:
-            report = load_dump(
-                session, stats, scanned=scanned, retrieved_at=retrieved_at
-            )
-        return stats, report
-
-    return run
-
-
-@pytest.fixture
-def loaded(load: Load) -> tuple[RunStats, LoadReport]:
-    return load(saved_pages_xml())
-
-
-def with_pages(*pages: str, xml: str | None = None) -> str:
-    """Return the saved pages with more pages appended."""
-    base = saved_pages_xml() if xml is None else xml
-    return base.replace("</mediawiki>", "".join(pages) + "</mediawiki>")
-
-
-def without_page(title: str) -> str:
-    pattern = rf"<page>\s*<title>{re.escape(title)}</title>.*?</page>"
-    xml, removed = re.subn(pattern, "", saved_pages_xml(), flags=re.DOTALL)
-    assert removed == 1
-    return xml
-
-
-def renamed(*, old: str, new: str) -> str:
-    return saved_pages_xml().replace(f"<title>{old}</title>", f"<title>{new}</title>")
-
-
-def unit_page(page_id: int, *, title: str, fields: str) -> str:
-    text = f"{{{{Infobox/Mobile Weapon\n|type=Suit\n{fields}\n}}}}"
-    return page_xml(
-        page_id=page_id,
-        title=title,
-        revisions=[(page_id, "2026-01-01T00:00:00Z", text)],
-    )
-
-
-def series_page(page_id: int, *, title: str, fields: str) -> str:
-    text = f"{{{{Infobox/Gundam/Series\n{fields}\n}}}}"
-    return page_xml(
-        page_id=page_id,
-        title=title,
-        revisions=[(page_id, "2026-01-01T00:00:00Z", text)],
-    )
-
-
-def redirect_page(page_id: int, *, title: str, target: str) -> str:
-    return page_xml(
-        page_id=page_id,
-        title=title,
-        redirect_to=target,
-        revisions=[(page_id, "2026-01-01T00:00:00Z", f"#REDIRECT [[{target}]]")],
-    )
 
 
 def load_gquuuuuux(load: Load) -> None:
@@ -168,103 +101,6 @@ def load_self_linked_nu(load: Load) -> None:
             )
         )
     )
-
-
-def fail_for(
-    mocker: MockerFixture,
-    facade: type[object],
-    method: str,
-    *,
-    when: Callable[[Mapping[str, Any]], bool],
-) -> None:
-    """Make a facade method raise for the payloads ``when`` picks.
-
-    Every other payload is written as usual. The message stands in
-    for page text, which the review list must never hold.
-    """
-    real = getattr(facade, method)
-
-    def failing(self: object, *, payload: Mapping[str, Any]) -> object:
-        if when(payload):
-            raise RuntimeError("the page's text")
-        return real(self, payload=payload)
-
-    mocker.patch.object(facade, method, failing)
-
-
-def fresh(session: Session) -> Session:
-    """Drop cached rows, so reads see what the loads wrote."""
-    session.expire_all()
-    return session
-
-
-def suit(session: Session, slug: str) -> MobileSuitDB:
-    return (
-        fresh(session)
-        .scalars(select(MobileSuitDB).where(MobileSuitDB.slug == slug))
-        .one()
-    )
-
-
-def count(session: Session, model: type[RootDB]) -> int:
-    return fresh(session).scalar(select(func.count()).select_from(model)) or 0
-
-
-def review_items(
-    session: Session,
-) -> set[tuple[int | None, str, IngestReviewReason, str]]:
-    return {
-        (item.fandom_page_id, item.field, item.reason, item.value)
-        for item in fresh(session).scalars(select(IngestReviewItemDB))
-    }
-
-
-def relations(session: Session) -> set[tuple[str, MobileSuitRelationType, str]]:
-    slugs = {row.id: row.slug for row in fresh(session).scalars(select(MobileSuitDB))}
-    return {
-        (
-            slugs[row.from_mobile_suit_id],
-            row.relation_type,
-            slugs[row.to_mobile_suit_id],
-        )
-        for row in session.scalars(select(MobileSuitRelationDB))
-    }
-
-
-def snapshot(session: Session) -> dict[str, int | datetime | None]:
-    """Every count, and when each timestamped table last changed."""
-    fresh(session)
-    counted = (
-        ArmamentDB,
-        ContinuityDB,
-        IngestReviewItemDB,
-        MobileSuitAppearanceDB,
-        MobileSuitDB,
-        MobileSuitRelationDB,
-        MobileSuitSlugRedirectDB,
-        PowerplantDB,
-        SourceDB,
-        SpecSheetArmamentDB,
-        SpecSheetDB,
-        WorkDB,
-        WorkShortNameDB,
-        WorkSlugRedirectDB,
-    )
-    state: dict[str, int | datetime | None] = {
-        model.__tablename__: count(session, model) for model in counted
-    }
-    for model in (
-        ArmamentDB,
-        ContinuityDB,
-        MobileSuitDB,
-        SourceDB,
-        SpecSheetDB,
-        WorkDB,
-    ):
-        state[f"{model.__tablename__}.updated_at"] = session.scalar(
-            select(func.max(model.updated_at))
-        )
-    return state
 
 
 class TestLoadsTheSavedPages:
