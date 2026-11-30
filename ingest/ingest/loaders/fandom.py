@@ -294,8 +294,13 @@ class _Loader:
             summary = summarize_error(exc)
             logger.warning("Could not write %s name='%s': %s", kind, name, summary)
             self.stats.error_count += 1
+            # The part's title rides in page_title, so the value is the
+            # summary alone, as on a page's own page_failed item.
             self.site_items.append(
-                _item(IngestReviewReason.PAGE_FAILED, kind, f"{name}: {summary}")
+                {
+                    **_item(IngestReviewReason.PAGE_FAILED, kind, summary),
+                    "page_title": name,
+                }
             )
             return None
         self.stats.rows_written += 1
@@ -484,7 +489,7 @@ class _Loader:
         for (kind, part_id, slot), part in listings.items():
             note = part.note
             if note is not None and len(note) > NOTE_MAX_LENGTH:
-                items.append(_item(IngestReviewReason.NOTE_TOO_LONG, kind, part.name))
+                items.append(_item(IngestReviewReason.NOTE_TOO_LONG, kind, note))
                 note = None
             self._write_listing(kind, part_id, slot, sheet_id, replace(part, note=note))
             self.stats.rows_written += 1
@@ -706,7 +711,8 @@ class _Loader:
         written = self.reviews.replace_for_page(
             source_kind=KIND,
             fandom_page_id=page_id,
-            items=[{**item, "page_title": title} for item in items],
+            # An item may name its own title: a failed part, site-wide.
+            items=[{"page_title": title, **item} for item in items],
         )
         self.report.review_items.update(row.reason for row in written)
 

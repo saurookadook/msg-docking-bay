@@ -611,8 +611,13 @@ class TestFailingPages:
             None,
             "armament",
             IngestReviewReason.PAGE_FAILED,
-            "Beam Saber: RuntimeError",
+            "RuntimeError",
         ) in items
+        assert test_db_session.scalars(
+            select(IngestReviewItemDB.page_title).where(
+                IngestReviewItemDB.reason == IngestReviewReason.PAGE_FAILED
+            )
+        ).all() == ["Beam Saber"]
         assert (
             2586,
             "armament",
@@ -670,7 +675,7 @@ class TestReviewItems:
                 "侍ノ弐 Sengoku Astray Gundam",
             ),
             (90003, "archetype", IngestReviewReason.COMPONENT_ARCHETYPE, "MS-09 Dom"),
-            (90003, "armament", IngestReviewReason.NOTE_TOO_LONG, "Beam Saber"),
+            (90003, "armament", IngestReviewReason.NOTE_TOO_LONG, long_note),
             (None, "shortname", IngestReviewReason.DUPLICATE_SHORT_NAME, "GSA"),
             (None, "redirect", IngestReviewReason.AMBIGUOUS_REDIRECT, "GUNDAM"),
             (None, "redirect", IngestReviewReason.AMBIGUOUS_REDIRECT, "Gundam"),
