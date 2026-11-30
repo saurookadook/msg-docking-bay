@@ -82,7 +82,7 @@ def plan_slugs(titles: Mapping[int, str], existing: Sequence[SlugKey]) -> SlugPl
     redirects: dict[str, int] = {}
     slugs: dict[int, str] = {}
     unmapped: list[int] = []
-    current = {key.fandom_page_id: key.slug for key in existing if key.fandom_page_id}
+    held_by = {key.fandom_page_id: key.slug for key in existing if key.fandom_page_id}
     taken = {key.slug for key in existing}
     moving: list[tuple[int, str]] = []
     for page_id, title in sorted(titles.items()):
@@ -90,7 +90,7 @@ def plan_slugs(titles: Mapping[int, str], existing: Sequence[SlugKey]) -> SlugPl
         if base is None:
             unmapped.append(page_id)
             continue
-        slug = current.get(page_id)
+        slug = held_by.get(page_id)
         if slug in (base, _suffixed(base, page_id)):
             slugs[page_id] = slug
             continue
@@ -106,7 +106,7 @@ def plan_slugs(titles: Mapping[int, str], existing: Sequence[SlugKey]) -> SlugPl
             continue
         taken.add(slug)
         slugs[page_id] = slug
-        if (old := current.get(page_id)) is not None:
+        if (old := held_by.get(page_id)) is not None:
             redirects[old] = page_id
     return SlugPlan(redirects=redirects, slugs=slugs, unmapped=tuple(unmapped))
 
@@ -122,7 +122,7 @@ class RedirectPlan(ValueObject, frozen=True):
 
 
 def plan_redirect_slugs(
-    *, redirects: Mapping[str, int], current: Mapping[str, int | None]
+    *, redirects: Mapping[str, int], slug_owners: Mapping[str, int | None]
 ) -> RedirectPlan:
     """Turn the wiki's redirect pages into old slugs (D2).
 
@@ -132,8 +132,8 @@ def plan_redirect_slugs(
 
     Args:
         redirects: each redirect title, by the page ID it points to.
-        current: every current slug in the table, by its row's page ID
-            (``None`` for a row with no page).
+        slug_owners: each current slug in the table, to its row's
+            page ID (``None`` for a row with no page).
     """
     ambiguous: list[str] = []
     found: dict[str, int] = {}
@@ -141,12 +141,12 @@ def plan_redirect_slugs(
     titles: dict[str, list[str]] = {}
     for title, page_id in sorted(redirects.items()):
         slug = slugify(title)
-        if slug is None or current.get(slug, -1) == page_id:
+        if slug is None or slug_owners.get(slug, -1) == page_id:
             continue
         claims.setdefault(slug, set()).add(page_id)
         titles.setdefault(slug, []).append(title)
     for slug, page_ids in sorted(claims.items()):
-        if slug in current or len(page_ids) > 1:
+        if slug in slug_owners or len(page_ids) > 1:
             ambiguous.extend(titles[slug])
             continue
         found[slug] = next(iter(page_ids))

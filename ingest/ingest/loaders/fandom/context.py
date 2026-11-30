@@ -3,17 +3,17 @@
 import logging
 import uuid
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Final, NotRequired, TypedDict
+from typing import Final, NotRequired, Protocol, TypedDict
 
 from sqlalchemy.orm import Session
 
 from constants.catalog import IngestReviewReason, SourceKind
 from ingest.loaders.fandom_pages import PageMeta, ScannedDump
 from ingest.runs import RunStats, summarize_error
-from ingest.slugs import slugify
+from ingest.slugs import SlugPlan, slugify
 from models.ingest_review_item.facade import IngestReviewItemFacade
 
 logger = logging.getLogger(__name__)
@@ -43,6 +43,11 @@ class LoadReport:
         default_factory=Counter[IngestReviewReason]
     )
     """The review items written, by reason."""
+
+
+class _Paged(Protocol):
+    @property
+    def page(self) -> PageMeta: ...
 
 
 class LoadContext:
@@ -102,19 +107,20 @@ class LoadContext:
         )
         self.report.review_items.update(row.reason for row in written)
 
-    def skip_unmapped(self, page: PageMeta) -> None:
-        """List a page whose title has no slug, and write nothing."""
-        self.replace_items(
-            page,
-            [
-                item(
-                    IngestReviewReason.UNMAPPED_TITLE,
-                    field_name="title",
-                    value=page.title,
-                )
-            ],
-        )
-        self.session.commit()
+    def slugged[P: _Paged](
+        self, pages: Iterable[P], plan: SlugPlan
+    ) -> Iterator[tuple[P, str]]:
+        """Yield each page with its planned slug.
+
+        A page the plan has no slug for is listed for review and left
+        out (decision 5), committed before the next is yielded.
+        """
+        for paged in pages:
+            slug = plan.slugs.get(paged.page.page_id)
+            if slug is None:
+                self._skip_unmapped(paged.page)
+                continue
+            yield paged, slug
 
     def fail(self, page: PageMeta, exc: Exception) -> None:
         """Roll back a page and list it for review (decision 16).
@@ -134,6 +140,20 @@ class LoadContext:
         self.replace_items(
             page,
             [item(IngestReviewReason.PAGE_FAILED, field_name="page", value=summary)],
+        )
+        self.session.commit()
+
+    def _skip_unmapped(self, page: PageMeta) -> None:
+        """List a page whose title has no slug, and write nothing."""
+        self.replace_items(
+            page,
+            [
+                item(
+                    IngestReviewReason.UNMAPPED_TITLE,
+                    field_name="title",
+                    value=page.title,
+                )
+            ],
         )
         self.session.commit()
 

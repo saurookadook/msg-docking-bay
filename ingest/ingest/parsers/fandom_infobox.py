@@ -271,7 +271,7 @@ def parse_mobile_weapon(*, title: str, text: str) -> MobileWeaponInfobox | None:
     return MobileWeaponInfobox(
         archetypes=tuple(_archetypes(fields.get("archetype", ""))),
         appearances=tuple(_appearances(fields.get("series", ""))),
-        debut=_single_name(fields.get("debut", "")),
+        debut=_first_target(fields.get("debut", "")),
         era=era_name(literal(fields.get("era", ""))),
         model_number=model_number,
         name=name,
@@ -300,10 +300,10 @@ def parse_series(*, title: str, text: str) -> SeriesInfobox | None:
     return SeriesInfobox(
         end_date=end_date,
         era=era_name(fields.get("era", "")),
-        short_name=" ".join(fields.get("shortname", "").split()) or None,
+        short_name=_squeezed(fields, "shortname"),
         start_date=start_date,
-        title=" ".join(fields.get("english", "").split()) or title,
-        title_ja=" ".join(fields.get("kanji", "").split()) or None,
+        title=_squeezed(fields, "english") or title,
+        title_ja=_squeezed(fields, "kanji"),
         work_type=WORK_TYPES.get(fields.get("media", ""), WorkType.OTHER),
     )
 
@@ -431,22 +431,16 @@ def _parts(fields: Mapping[str, str]) -> Parts:
     def listed(name: str) -> list[Part]:
         return [_part(entry) for entry in entries(fields.get(name, "")) if entry.name]
 
+    def placed[S](slots: Mapping[str, S]) -> tuple[tuple[S, Part], ...]:
+        """Return each part in ``slots``' fields, with its slot."""
+        return tuple(
+            (slot, part) for name, slot in slots.items() for part in listed(name)
+        )
+
     return Parts(
-        armaments=tuple(
-            (mount, part)
-            for name, mount in ARMAMENT_FIELDS.items()
-            for part in listed(name)
-        ),
-        equipment=tuple(
-            (fit, part)
-            for name, fit in EQUIPMENT_FIELDS.items()
-            for part in listed(name)
-        ),
-        materials=tuple(
-            (use, part)
-            for name, use in MATERIAL_FIELDS.items()
-            for part in listed(name)
-        ),
+        armaments=placed(ARMAMENT_FIELDS),
+        equipment=placed(EQUIPMENT_FIELDS),
+        materials=placed(MATERIAL_FIELDS),
         powerplants=tuple(listed(POWERPLANT_FIELD)),
     )
 
@@ -502,7 +496,16 @@ def _tabs(value: str) -> list[str]:
     return [normalize_name(literal(page)) for page in pages if page.strip()]
 
 
-def _single_name(value: str) -> str | None:
+def _squeezed(fields: Mapping[str, str], name: str) -> str | None:
+    """Return a field's text with its runs of space made single."""
+    return " ".join(fields.get(name, "").split()) or None
+
+
+def _first_target(value: str) -> str | None:
+    """Return the page the first entry points at.
+
+    ``debut`` names one work, so only its first entry counts.
+    """
     found = entries(value)
     return normalize_name(found[0].target) if found and found[0].name else None
 

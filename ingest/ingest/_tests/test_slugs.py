@@ -138,40 +138,41 @@ class TestPlanSlugs:
 class TestPlanRedirectSlugs:
     def test_turns_a_redirect_page_into_an_old_slug(self) -> None:
         plan = plan_redirect_slugs(
-            redirects={"RX-78-2": 2586}, current={"rx-78-2-gundam": 2586}
+            redirects={"RX-78-2": 2586}, slug_owners={"rx-78-2-gundam": 2586}
         )
 
         assert plan == RedirectPlan(redirects={"rx-78-2": 2586})
 
     def test_skips_a_redirect_with_the_targets_own_slug(self) -> None:
         plan = plan_redirect_slugs(
-            redirects={"RX-78-2_Gundam": 2586}, current={"rx-78-2-gundam": 2586}
+            redirects={"RX-78-2_Gundam": 2586}, slug_owners={"rx-78-2-gundam": 2586}
         )
 
         assert plan == RedirectPlan()
 
     def test_skips_a_redirect_title_with_no_slug(self) -> None:
         assert (
-            plan_redirect_slugs(redirects={"侍ノ弐": 1}, current={}) == RedirectPlan()
+            plan_redirect_slugs(redirects={"侍ノ弐": 1}, slug_owners={})
+            == RedirectPlan()
         )
 
     def test_leaves_out_a_redirect_that_would_shadow_a_current_slug(self) -> None:
         plan = plan_redirect_slugs(
-            redirects={"Zaku": 7305}, current={"zaku": 1000, "ms-06f-zaku-ii": 7305}
+            redirects={"Zaku": 7305}, slug_owners={"zaku": 1000, "ms-06f-zaku-ii": 7305}
         )
 
         assert plan == RedirectPlan(ambiguous=("Zaku",))
 
     def test_leaves_out_a_slug_two_pages_claim(self) -> None:
         plan = plan_redirect_slugs(
-            redirects={"Gundam": 2586, "GUNDAM": 27439}, current={}
+            redirects={"Gundam": 2586, "GUNDAM": 27439}, slug_owners={}
         )
 
         assert plan == RedirectPlan(ambiguous=("GUNDAM", "Gundam"))
 
     def test_keeps_a_slug_two_titles_give_the_same_page(self) -> None:
         plan = plan_redirect_slugs(
-            redirects={"MSG": 10, "Msg": 10}, current={"mobile-suit-gundam": 10}
+            redirects={"MSG": 10, "Msg": 10}, slug_owners={"mobile-suit-gundam": 10}
         )
 
         assert plan == RedirectPlan(redirects={"msg": 10})

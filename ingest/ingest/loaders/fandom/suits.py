@@ -49,12 +49,8 @@ class SuitWriter:
             key.fandom_page_id: key.id for key in keys if key.fandom_page_id
         }
         written: dict[int, tuple[UnitPage, list[ReviewItem]]] = {}
-        for unit in context.scanned.units:
+        for unit, slug in context.slugged(context.scanned.units, plan):
             page = unit.page
-            slug = plan.slugs.get(page.page_id)
-            if slug is None:
-                context.skip_unmapped(page)
-                continue
             before = context.suit_ids.get(page.page_id)
             items: list[ReviewItem] = []
             try:

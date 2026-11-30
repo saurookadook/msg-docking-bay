@@ -72,7 +72,7 @@ def _print(stats: RunStats, report: LoadReport) -> None:
     counts.add_row("Pages seen", str(stats.pages_seen))
     counts.add_row("Rows written", str(stats.rows_written))
     counts.add_row("Errors", str(stats.error_count))
-    counts.add_row("Kept, gone from the dump", _gone(report))
+    counts.add_row("Kept, gone from the dump", _gone_counts(report))
     watermark = stats.watermark_at.isoformat() if stats.watermark_at else "—"
     counts.add_row("Watermark", watermark)
     reasons = Table("Review reason", "Items", title="Review list")
@@ -83,5 +83,5 @@ def _print(stats: RunStats, report: LoadReport) -> None:
     console.print(reasons)
 
 
-def _gone(report: LoadReport) -> str:
+def _gone_counts(report: LoadReport) -> str:
     return f"{report.gone_suits} suits, {report.gone_works} works"

@@ -85,7 +85,7 @@ def _old_slugs(
     }
     slug_owners.update({slug: page_id for page_id, slug in plan.slugs.items()})
     from_wiki = plan_redirect_slugs(
-        redirects=context.scanned.redirects_to(plan.slugs), current=slug_owners
+        redirects=context.scanned.redirects_to(plan.slugs), slug_owners=slug_owners
     )
     clashes = {
         slug

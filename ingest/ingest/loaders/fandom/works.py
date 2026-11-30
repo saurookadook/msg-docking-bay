@@ -47,12 +47,8 @@ def write_works(
     context.work_ids = {
         key.fandom_page_id: key.id for key in keys if key.fandom_page_id
     }
-    for work in context.scanned.works:
+    for work, slug in context.slugged(context.scanned.works, plan):
         page, infobox = work.page, work.infobox
-        slug = plan.slugs.get(page.page_id)
-        if slug is None:
-            context.skip_unmapped(page)
-            continue
         try:
             row = works.create_or_update_by_page_id(
                 payload={
