@@ -8,7 +8,7 @@ from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import contains_eager, joinedload
 
 from constants.catalog import MobileSuitOrganizationRole
-from models.base.facade import BaseFacade, SlugColumns
+from models.base.facade import BaseFacade, SlugColumns, SlugKey
 from models.base.page import Page
 from models.mobile_suit.db import MobileSuitDB
 from models.mobile_suit.entity import (
@@ -200,6 +200,26 @@ class OrganizationFacade(BaseFacade):
             OrganizationDB, payload=payload, conflict_columns=["slug"]
         )
         return OrganizationEntity.model_validate(organization)
+
+    def create_or_update_by_page_id(
+        self, *, payload: Mapping[str, Any]
+    ) -> OrganizationEntity:
+        """Upsert on the Gundam Wiki page ID (D2, SQLA-25).
+
+        A renamed page updates its row in place, slug and all.
+
+        Raises:
+            ValueError: The payload has no ``fandom_page_id``, or a
+                key that is not a column (SQLA-26).
+        """
+        row = self._upsert_by_page_id(OrganizationDB, payload=payload)
+        return OrganizationEntity.model_validate(row)
+
+    def get_slug_keys(self) -> list[SlugKey]:
+        """Return each row's ID, page ID and slug, by slug (D2)."""
+        return self._get_slug_keys(
+            OrganizationDB.id, OrganizationDB.fandom_page_id, OrganizationDB.slug
+        )
 
     def create_or_update_appearance(
         self, *, payload: Mapping[str, Any]

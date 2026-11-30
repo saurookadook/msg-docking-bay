@@ -7,7 +7,7 @@ from typing import Any, Final
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import joinedload
 
-from models.base.facade import BaseFacade, SlugColumns
+from models.base.facade import BaseFacade, SlugColumns, SlugKey
 from models.base.page import Page
 from models.mechanical_designer.db import MechanicalDesignerDB
 from models.mechanical_designer.entity import (
@@ -153,6 +153,28 @@ class MechanicalDesignerFacade(BaseFacade):
             MechanicalDesignerDB, payload=payload, conflict_columns=["slug"]
         )
         return MechanicalDesignerEntity.model_validate(designer)
+
+    def create_or_update_by_page_id(
+        self, *, payload: Mapping[str, Any]
+    ) -> MechanicalDesignerEntity:
+        """Upsert on the Gundam Wiki page ID (D2, SQLA-25).
+
+        A renamed page updates its row in place, slug and all.
+
+        Raises:
+            ValueError: The payload has no ``fandom_page_id``, or a
+                key that is not a column (SQLA-26).
+        """
+        row = self._upsert_by_page_id(MechanicalDesignerDB, payload=payload)
+        return MechanicalDesignerEntity.model_validate(row)
+
+    def get_slug_keys(self) -> list[SlugKey]:
+        """Return each row's ID, page ID and slug, by slug (D2)."""
+        return self._get_slug_keys(
+            MechanicalDesignerDB.id,
+            MechanicalDesignerDB.fandom_page_id,
+            MechanicalDesignerDB.slug,
+        )
 
     def create_or_update_slug_redirect(
         self, *, payload: Mapping[str, Any]
