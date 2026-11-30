@@ -97,7 +97,8 @@ def open_dump(path: Path) -> Generator[Dump]:
         except Bad7zFile as exc:
             raise FandomDumpError(f"'{path.name}' is not a 7z archive") from exc
         entry = entries[0]
-        # py7zr names the entry's last-write time ``creationtime``.
+        # NOTE: py7zr names the entry's last-write time
+        # ``creationtime``; if a release renames it, this check fails.
         if entry.creationtime is None:
             raise FandomDumpError(
                 f"'{path.name}' records no time for its file, so the dump's"

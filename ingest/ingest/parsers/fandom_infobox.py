@@ -104,6 +104,10 @@ _GLUED_MODEL_NUMBER: Final = re.compile(r"^[A-Za-z0-9-]*\d[A-Za-z0-9-]*(?=\S)")
 needs a digit, so ``Gガンダム`` keeps its G."""
 
 
+THRUST_FIELD: Final = "propRocketThrusters"
+"""Summed into ``total_thrust_kg``; never split into configurations."""
+
+
 class Lineage(StrEnum):
     """What an ``archetype`` entry says, from its suffix.
 
@@ -213,45 +217,6 @@ class SeriesInfobox(ValueObject, frozen=True):
     title: str
     title_ja: str | None
     work_type: WorkType
-
-
-def _as_written(value: float, note: str | None) -> float:
-    return value
-
-
-class _Spec(ValueObject, frozen=True):
-    column: str
-    convert: Callable[[float, str | None], float] = _as_written
-
-
-def _tonnes(value: float, note: str | None) -> float:
-    # Rounded: as a binary float, 32.7 * 1000 is 32700.000000000004.
-    return round(value * 1000, 6)
-
-
-def _speed(value: float, note: str | None) -> float:
-    # Four pages give a speed in knots by writing the unit as the note.
-    if note is not None and note.lower() == "knots":
-        return round(value * KNOT_KMH, 6)
-    return value
-
-
-SPECS: Final[Mapping[str, _Spec]] = {
-    "emptyweight": _Spec(column="empty_weight_kg", convert=_tonnes),
-    "headheight": _Spec(column="head_height_m"),
-    "height": _Spec(column="overall_height_m"),
-    "maxaccel": _Spec(column="max_acceleration_g"),
-    "maxspeed": _Spec(column="max_speed_kmh", convert=_speed),
-    "poweroutput": _Spec(column="generator_output_kw"),
-    "sensorrange": _Spec(column="sensor_range_m"),
-    "turntime": _Spec(column="turn_time_s"),
-    "weight": _Spec(column="gross_weight_kg", convert=_tonnes),
-}
-"""Each spec field's column and unit: t for weights (stored as kg),
-then m, G, km/h, kW, m and s, as the Property pages define them."""
-
-THRUST_FIELD: Final = "propRocketThrusters"
-"""Summed into ``total_thrust_kg``; never split into configurations."""
 
 
 def parse_mobile_weapon(*, title: str, text: str) -> MobileWeaponInfobox | None:
@@ -399,7 +364,7 @@ def _sheets(
     base_values: dict[str, float] = {}
     # Each named configuration's values and raw fields, by its note.
     named: dict[str, tuple[dict[str, float], dict[str, str]]] = {}
-    for name, spec in SPECS.items():
+    for name, spec in _SPECS.items():
         for index, entry in enumerate(entries(fields.get(name, ""))):
             number = parse_number(entry.name)
             if number is None:
@@ -531,3 +496,46 @@ def _name_ja(kanji: str) -> str | None:
             words[0] = _GLUED_MODEL_NUMBER.sub("", words[0])
             return " ".join(words)
     return None
+
+
+# ----- the spec fields' table
+# Last, after the helpers it is built from: a table of functions has to
+# follow them, so it cannot sit with the constants above (PY-17).
+
+
+def _as_written(value: float, note: str | None) -> float:
+    return value
+
+
+class _Spec(ValueObject, frozen=True):
+    column: str
+    convert: Callable[[float, str | None], float] = _as_written
+
+
+def _tonnes(value: float, note: str | None) -> float:
+    # NOTE: rounded, since as a binary float 32.7 * 1000 is
+    # 32700.000000000004.
+    return round(value * 1000, 6)
+
+
+def _speed(value: float, note: str | None) -> float:
+    # NOTE: four pages give a speed in knots by writing the unit as
+    # the note.
+    if note is not None and note.lower() == "knots":
+        return round(value * KNOT_KMH, 6)
+    return value
+
+
+_SPECS: Final[Mapping[str, _Spec]] = {
+    "emptyweight": _Spec(column="empty_weight_kg", convert=_tonnes),
+    "headheight": _Spec(column="head_height_m"),
+    "height": _Spec(column="overall_height_m"),
+    "maxaccel": _Spec(column="max_acceleration_g"),
+    "maxspeed": _Spec(column="max_speed_kmh", convert=_speed),
+    "poweroutput": _Spec(column="generator_output_kw"),
+    "sensorrange": _Spec(column="sensor_range_m"),
+    "turntime": _Spec(column="turn_time_s"),
+    "weight": _Spec(column="gross_weight_kg", convert=_tonnes),
+}
+"""Each spec field's column and unit: t for weights (stored as kg),
+then m, G, km/h, kW, m and s, as the Property pages define them."""
