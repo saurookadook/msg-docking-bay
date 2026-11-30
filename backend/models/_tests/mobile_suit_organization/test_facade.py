@@ -144,6 +144,42 @@ class TestMobileSuitOrganizationFacadeDeleteUnknownWork:
         assert deleted == 1
         assert sorted(left) == sorted([specific.id, manufacturer.id])
 
+    def test_deletes_nothing_when_the_link_has_no_unknown_work_row(
+        self, test_db_session: Session
+    ) -> None:
+        federation = OrganizationDBFactory()
+        rx_78_2_gundam = MobileSuitDBFactory()
+        source = SourceDBFactory()
+        gundam = WorkDBFactory()
+        test_db_session.flush()
+        OrganizationAppearanceDBFactory(
+            organization_id=federation.id, source_id=source.id, work_id=gundam.id
+        )
+        MobileSuitAppearanceDBFactory(
+            mobile_suit_id=rx_78_2_gundam.id, source_id=source.id, work_id=gundam.id
+        )
+        test_db_session.flush()
+        specific = MobileSuitOrganizationDBFactory(
+            mobile_suit_id=rx_78_2_gundam.id,
+            organization_id=federation.id,
+            role=MobileSuitOrganizationRole.OPERATOR,
+            source_id=source.id,
+            work_id=gundam.id,
+        )
+        test_db_session.flush()
+
+        deleted = MobileSuitOrganizationFacade(
+            db_session=test_db_session
+        ).delete_unknown_work(
+            mobile_suit_id=rx_78_2_gundam.id,
+            organization_id=federation.id,
+            role=MobileSuitOrganizationRole.OPERATOR,
+        )
+
+        left = test_db_session.scalars(select(MobileSuitOrganizationDB.id)).all()
+        assert deleted == 0
+        assert left == [specific.id]
+
 
 class TestMobileSuitOrganizationFacadeCreateOrUpdateUnknownWork:
     def test_writes_nothing_when_the_role_has_a_known_work(
