@@ -23,7 +23,12 @@ from typing import TYPE_CHECKING, Final
 
 from constants.catalog import IngestReviewReason, MobileSuitOrganizationRole
 from ingest.loaders.fandom.context import LoadContext, PageKind, ReviewItem, item
-from ingest.slugs import slugify
+from ingest.loaders.fandom.designers import designer_key
+from ingest.parsers.fandom_infobox import (
+    DESIGNER_FIELD,
+    ORGANIZATION_FIELDS,
+    PILOT_FIELD,
+)
 from models.mobile_suit_designer.facade import MobileSuitDesignerFacade
 from models.mobile_suit_organization.facade import MobileSuitOrganizationFacade
 from models.mobile_suit_pilot.facade import MobileSuitPilotFacade
@@ -34,8 +39,9 @@ if TYPE_CHECKING:
     from ingest.loaders.fandom_pages import UnitPage
     from ingest.parsers.fandom_infobox import Claim
 
-PILOT_FIELD: Final = "pilot"
-DESIGNER_FIELD: Final = "mechdesigner"
+ORGANIZATION_FIELD_NAMES: Final = {
+    role: field_name for field_name, role in ORGANIZATION_FIELDS.items()
+}
 
 
 class LinkWriter:
@@ -106,7 +112,7 @@ class LinkWriter:
                 claim.name,
                 kind=PageKind.ORGANIZATION,
                 ids=context.organization_ids,
-                field_name=role.value,
+                field_name=ORGANIZATION_FIELD_NAMES[role],
                 items=items,
             )
             if organization_id is None:
@@ -115,7 +121,7 @@ class LinkWriter:
                 self._works(
                     claim,
                     sides=(organization_id, suit_id),
-                    field=role.value,
+                    field=ORGANIZATION_FIELD_NAMES[role],
                     items=items,
                 )
             )
@@ -155,7 +161,7 @@ class LinkWriter:
                     )
                 )
                 continue
-            key = f"page:{ref.page_id}" if ref is not None else f"slug:{slugify(name)}"
+            key = designer_key(ref, name)
             # NOTE: a designer with no ID was listed site-wide when its
             # row was written: no slug, or a write that failed.
             if (designer_id := context.designer_ids.get(key)) is not None:

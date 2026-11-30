@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 from constants.catalog import IngestReviewReason
 from ingest.loaders.fandom.context import LoadContext, item
+from ingest.parsers.fandom_infobox import DESIGNER_FIELD
 from ingest.runs import summarize_error
 from ingest.slugs import plan_slugs, slugify
 from models.mechanical_designer.facade import MechanicalDesignerFacade
@@ -24,7 +25,14 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-FIELD_NAME = "mechdesigner"
+
+def designer_key(ref: PageRef | None, name: str) -> str:
+    """Return the key a credited name's designer ID is kept under.
+
+    ``page:<id>`` for a name that reaches an article, else
+    ``slug:<slug>``: a page-less designer is keyed on its slug.
+    """
+    return f"page:{ref.page_id}" if ref is not None else f"slug:{slugify(name)}"
 
 
 def write_designers(context: LoadContext) -> None:
@@ -48,7 +56,7 @@ def write_designers(context: LoadContext) -> None:
                 context.site_items.append(
                     item(
                         IngestReviewReason.UNMAPPED_TITLE,
-                        field_name=FIELD_NAME,
+                        field_name=DESIGNER_FIELD,
                         value=name,
                     )
                 )
@@ -69,23 +77,23 @@ def write_designers(context: LoadContext) -> None:
             },
         )
         if designer_id is not None:
-            context.designer_ids[f"page:{page_id}"] = designer_id
+            context.designer_ids[designer_key(ref, ref.title)] = designer_id
             by_slug[slugify(ref.title) or slug] = designer_id
     for page_id in plan.unmapped:
         context.site_items.append(
             item(
                 IngestReviewReason.UNMAPPED_TITLE,
-                field_name=FIELD_NAME,
+                field_name=DESIGNER_FIELD,
                 value=paged[page_id].title,
             )
         )
     for slug, name in sorted(pageless.items()):
         if slug in by_slug:
-            context.designer_ids[f"slug:{slug}"] = by_slug[slug]
+            context.designer_ids[designer_key(None, name)] = by_slug[slug]
             continue
         designer_id = _write(context, facade, payload={"name": name, "slug": slug})
         if designer_id is not None:
-            context.designer_ids[f"slug:{slug}"] = designer_id
+            context.designer_ids[designer_key(None, name)] = designer_id
     context.session.commit()
 
 
@@ -110,7 +118,9 @@ def _write(
         context.site_items.append(
             {
                 **item(
-                    IngestReviewReason.PAGE_FAILED, field_name=FIELD_NAME, value=summary
+                    IngestReviewReason.PAGE_FAILED,
+                    field_name=DESIGNER_FIELD,
+                    value=summary,
                 ),
                 "page_title": name,
             }
