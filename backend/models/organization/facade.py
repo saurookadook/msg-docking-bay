@@ -221,6 +221,24 @@ class OrganizationFacade(BaseFacade):
             OrganizationDB.id, OrganizationDB.fandom_page_id, OrganizationDB.slug
         )
 
+    def get_lineage_ids(self, organization_id: uuid.UUID) -> set[uuid.UUID]:
+        """Return the organization's ID and every ancestor's (RDB-7).
+
+        ``UNION`` drops a row it has already found, so a chain that
+        loops ends rather than repeating. Empty for no such row.
+        """
+        lineage = (
+            select(OrganizationDB.id, OrganizationDB.parent_organization_id)
+            .where(OrganizationDB.id == organization_id)
+            .cte("lineage", recursive=True)
+        )
+        lineage = lineage.union(
+            select(OrganizationDB.id, OrganizationDB.parent_organization_id).join(
+                lineage, OrganizationDB.id == lineage.c.parent_organization_id
+            )
+        )
+        return set(self.db_session.scalars(select(lineage.c.id)))
+
     def create_or_update_appearance(
         self, *, payload: Mapping[str, Any]
     ) -> OrganizationAppearanceEntity:
