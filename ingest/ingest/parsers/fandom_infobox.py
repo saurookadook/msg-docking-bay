@@ -13,7 +13,7 @@ import re
 from collections.abc import Callable, Mapping
 from datetime import date
 from enum import StrEnum
-from typing import Final, Self, assert_never
+from typing import Final, assert_never
 
 from mwparserfromhell.wikicode import Wikicode
 
@@ -151,10 +151,6 @@ class Part(ValueObject, frozen=True):
     """The page a ``Page;Label`` entry links, when it differs."""
     quantity_max: int | None = None
     quantity_min: int | None = None
-
-    def with_note(self, note: str | None) -> Self:
-        """Return a revalidated copy with another ``note`` (PYD-10)."""
-        return type(self).model_validate(self.model_dump() | {"note": note})
 
 
 class Parts(ValueObject, frozen=True):
