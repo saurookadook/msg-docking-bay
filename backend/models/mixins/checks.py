@@ -2,7 +2,7 @@
 
 from typing import Final
 
-from sqlalchemy import CheckConstraint
+from sqlalchemy import CheckConstraint, Integer, and_, column, func, literal, or_
 
 SLUG_PATTERN: Final[str] = "^[a-z0-9]+(-[a-z0-9]+)*$"
 """Lowercase words joined by single hyphens: ``ms-06f-zaku-ii``."""
@@ -28,7 +28,7 @@ def positive(column: str) -> CheckConstraint:
     return CheckConstraint(f"{column} > 0", name=f"{column}_positive")
 
 
-def positive_unless_range(low: str, high: str) -> CheckConstraint:
+def positive_unless_range(*, low: str, high: str) -> CheckConstraint:
     """Require a low end above zero, or zero as the start of a range.
 
     ``0-2 x Vulcan Gun`` is "up to two": a low end of zero is real
@@ -36,9 +36,17 @@ def positive_unless_range(low: str, high: str) -> CheckConstraint:
     ``COALESCE`` makes a zero with no high end fail: a comparison with
     NULL is NULL, and a CHECK lets NULL through. A NULL low end
     passes, as ``positive`` does.
+
+    Built from Core constructs rather than a formatted string
+    (SQLA-24), so SQLAlchemy quotes the column names.
     """
+    low_end, high_end = column(low, Integer), column(high, Integer)
+    zero = literal(0, Integer, literal_execute=True)
     return CheckConstraint(
-        f"{low} > 0 OR ({low} = 0 AND COALESCE({high}, 0) > 0)",
+        or_(
+            low_end > zero,
+            and_(low_end == zero, func.coalesce(high_end, zero) > zero),
+        ),
         name=f"{low}_positive_unless_range",
     )
 

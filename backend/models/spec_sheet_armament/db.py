@@ -47,5 +47,5 @@ class SpecSheetArmamentDB(JunctionBaseDB, CreatedAtDB):
     __table_args__ = (
         not_empty("note"),
         *ordered_range("quantity_min", "quantity_max", name="quantities"),
-        positive_unless_range("quantity_min", "quantity_max"),
+        positive_unless_range(low="quantity_min", high="quantity_max"),
     )
