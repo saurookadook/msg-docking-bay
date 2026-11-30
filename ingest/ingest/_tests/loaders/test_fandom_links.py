@@ -299,6 +299,35 @@ class TestDesignerCredits:
             "Sei Iori",
         ) in review_items(test_db_session)
 
+    def test_lists_a_designer_whose_page_is_an_out_of_scope_unit(
+        self, test_db_session: Session, load: Load
+    ) -> None:
+        """A ship's page is no unit the load writes, but no person
+        either."""
+        load(with_pages(suit_with("|mechdesigner=SCV-70 White Base")))
+
+        assert not {
+            credit
+            for credit in credits(test_db_session)
+            if credit[0] == "rx-78-7-test-gundam"
+        }
+        assert (
+            fresh(test_db_session)
+            .scalars(
+                select(MechanicalDesignerDB).where(
+                    MechanicalDesignerDB.fandom_page_id == 1787
+                )
+            )
+            .first()
+            is None
+        )
+        assert (
+            TEST_SUIT_ID,
+            "mechdesigner",
+            IngestReviewReason.UNEXPECTED_KIND,
+            "SCV-70 White Base",
+        ) in review_items(test_db_session)
+
 
 class TestFailingLinks:
     def test_rolls_back_a_pages_links_and_keeps_its_suit(

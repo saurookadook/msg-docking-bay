@@ -105,6 +105,9 @@ class ScannedDump(ValueObject, frozen=True):
     pages_seen: int
     redirects: Mapping[str, Redirect]
     """Main-namespace redirects, by ``title_key``."""
+    unit_page_ids: frozenset[int]
+    """Every Mobile Weapon page: those in scope, out of scope and
+    invalid. A name that reaches one names a unit, never a person."""
     units: tuple[UnitPage, ...]
     works: tuple[WorkPage, ...]
 
@@ -168,6 +171,7 @@ def scan(pages: Iterable[DumpPage]) -> ScannedDump:
         organizations=tuple(sorted_pages.organizations),
         pages_seen=seen,
         redirects=redirects,
+        unit_page_ids=frozenset(sorted_pages.unit_page_ids),
         units=tuple(sorted_pages.units),
         works=tuple(sorted_pages.works),
     )
@@ -191,6 +195,7 @@ class _SortedPages:
         self.characters: list[CharacterPage] = []
         self.organizations: list[OrganizationPage] = []
         self.invalid: list[InvalidPage] = []
+        self.unit_page_ids: set[int] = set()
         self.units: list[UnitPage] = []
         self.works: list[WorkPage] = []
 
@@ -203,8 +208,10 @@ class _SortedPages:
             unit = parse_mobile_weapon(title=page.title, text=page.text)
         except InfoboxError as exc:
             self.invalid.append(InvalidPage(missing=exc.missing, page=meta))
+            self.unit_page_ids.add(page.page_id)
             return
         if unit is not None:
+            self.unit_page_ids.add(page.page_id)
             if unit.unit_type is not None:
                 self.units.append(UnitPage(infobox=unit, page=meta))
             return

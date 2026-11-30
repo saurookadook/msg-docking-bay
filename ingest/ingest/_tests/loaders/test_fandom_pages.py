@@ -50,6 +50,20 @@ class TestScan:
         assert scanned.invalid[0].missing == ("type",)
         assert len(scanned.articles) == 6
 
+    def test_keeps_every_mobile_weapon_page_id(self) -> None:
+        """Out of scope and invalid ones too: a name reaching one is
+        a unit's, so the people loaders never take it for a person."""
+        scanned = scan(
+            [
+                page(1, "RX-78-2 Gundam", SUIT),
+                page(2, "SCV-70 White Base", "{{Infobox/Mobile Weapon|type=Ship}}"),
+                page(4, "Sunborn", "{{Infobox/Mobile Weapon|era=AD}}"),
+                page(5, "Amuro Ray", "{{Infobox/Gundam/Character}}"),
+            ]
+        )
+
+        assert scanned.unit_page_ids == {1, 2, 4}
+
     def test_counts_every_page(self) -> None:
         scanned = scan(
             [page(1, "Template:Series", namespace=10), page(2, "RX-78-2 Gundam", SUIT)]

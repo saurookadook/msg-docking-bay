@@ -103,7 +103,7 @@ class LoadContext:
         needs both of its sides here (decision 11)."""
         self.page_kinds: dict[int, PageKind] = {
             **{work.page.page_id: PageKind.WORK for work in scanned.works},
-            **{unit.page.page_id: PageKind.UNIT for unit in scanned.units},
+            **dict.fromkeys(scanned.unit_page_ids, PageKind.UNIT),
             **{page.page.page_id: PageKind.CHARACTER for page in scanned.characters},
             **{
                 page.page.page_id: PageKind.ORGANIZATION
