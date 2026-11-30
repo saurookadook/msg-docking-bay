@@ -27,7 +27,9 @@ def stored(test_db_session: Session) -> list[tuple[int | None, str]]:
 
 
 class TestReplaceForPage:
-    def test_writes_the_items_under_the_page(self, test_db_session: Session) -> None:
+    def test_replace_for_page_writes_the_items_under_the_page(
+        self, test_db_session: Session
+    ) -> None:
         items = IngestReviewItemFacade(db_session=test_db_session).replace_for_page(
             source_kind=FANDOM,
             fandom_page_id=2586,
@@ -54,7 +56,9 @@ class TestReplaceForPage:
         assert {item.fandom_page_id for item in items} == {2586}
         assert {item.source_kind for item in items} == {FANDOM}
 
-    def test_replaces_only_that_pages_items(self, test_db_session: Session) -> None:
+    def test_replace_for_page_replaces_only_that_pages_items(
+        self, test_db_session: Session
+    ) -> None:
         IngestReviewItemDBFactory(fandom_page_id=2586, value="Old pilot")
         IngestReviewItemDBFactory(fandom_page_id=7305, value="Zaku pilot")
         IngestReviewItemDBFactory(fandom_page_id=None, value="MSV-R")
@@ -72,7 +76,9 @@ class TestReplaceForPage:
             (None, "MSV-R"),
         ]
 
-    def test_replaces_the_site_wide_items(self, test_db_session: Session) -> None:
+    def test_replace_for_page_replaces_the_site_wide_items(
+        self, test_db_session: Session
+    ) -> None:
         IngestReviewItemDBFactory(fandom_page_id=None, value="MSV-R")
         IngestReviewItemDBFactory(fandom_page_id=2586, value="Old pilot")
         test_db_session.flush()
@@ -83,7 +89,9 @@ class TestReplaceForPage:
 
         assert stored(test_db_session) == [(2586, "Old pilot")]
 
-    def test_leaves_other_source_kinds_alone(self, test_db_session: Session) -> None:
+    def test_replace_for_page_leaves_other_source_kinds_alone(
+        self, test_db_session: Session
+    ) -> None:
         IngestReviewItemDBFactory(
             source_kind=SourceKind.WIKIDATA_ITEM, fandom_page_id=None, value="Q1"
         )
@@ -95,7 +103,9 @@ class TestReplaceForPage:
 
         assert stored(test_db_session) == [(None, "Q1")]
 
-    def test_writes_a_repeated_item_once(self, test_db_session: Session) -> None:
+    def test_replace_for_page_writes_a_repeated_item_once(
+        self, test_db_session: Session
+    ) -> None:
         item = {"field": "pilot", "reason": UNRESOLVED, "value": "Mercury Promenade"}
 
         items = IngestReviewItemFacade(db_session=test_db_session).replace_for_page(
@@ -110,7 +120,7 @@ class TestReplaceForPage:
         ["note", "fandom_page_id", "source_kind"],
         ids=["unknown", "a key", "kind"],
     )
-    def test_rejects_an_item_key_it_does_not_take(
+    def test_replace_for_page_rejects_an_item_key_it_does_not_take(
         self, test_db_session: Session, key: str
     ) -> None:
         """SQLA-26: an item holds only the columns an item may set."""

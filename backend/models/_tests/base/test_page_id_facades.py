@@ -6,9 +6,9 @@ same ``BaseFacade`` helpers, so the cases check the wiring per entity.
 
 import uuid
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Protocol
+from typing import Any, Final, Protocol
 
 import pytest
 from sqlalchemy.orm import Session
@@ -51,29 +51,29 @@ class PageIdFacade(Protocol):
 class Case:
     facade: Callable[..., PageIdFacade]
     factory: Callable[..., Any]
-    payload: Callable[[str], dict[str, Any]]
-    """The non-key columns of a row named ``name``."""
+    named: tuple[str, ...]
+    """The columns that hold a row's name."""
+    fixed: Mapping[str, Any] = field(default_factory=dict[str, Any])
+    """The other non-key columns a row needs, the same on every row."""
+
+    def payload(self, name: str) -> dict[str, Any]:
+        """Return the non-key columns of a row named ``name``."""
+        return {**dict.fromkeys(self.named, name), **self.fixed}
 
 
-def _part(name: str) -> dict[str, Any]:
-    return {"fandom_page_title": name, "name": name}
-
+PART_NAMED: Final = ("fandom_page_title", "name")
 
 CASES: dict[str, Case] = {
     "mobile suit": Case(
-        MobileSuitFacade,
-        MobileSuitDBFactory,
-        lambda name: {"name": name, "unit_type": UnitType.SUIT},
+        MobileSuitFacade, MobileSuitDBFactory, ("name",), {"unit_type": UnitType.SUIT}
     ),
     "work": Case(
-        WorkFacade,
-        WorkDBFactory,
-        lambda name: {"title": name, "work_type": WorkType.TV_SERIES},
+        WorkFacade, WorkDBFactory, ("title",), {"work_type": WorkType.TV_SERIES}
     ),
-    "armament": Case(ArmamentFacade, ArmamentDBFactory, _part),
-    "equipment": Case(EquipmentFacade, EquipmentDBFactory, _part),
-    "material": Case(MaterialFacade, MaterialDBFactory, _part),
-    "powerplant": Case(PowerplantFacade, PowerplantDBFactory, _part),
+    "armament": Case(ArmamentFacade, ArmamentDBFactory, PART_NAMED),
+    "equipment": Case(EquipmentFacade, EquipmentDBFactory, PART_NAMED),
+    "material": Case(MaterialFacade, MaterialDBFactory, PART_NAMED),
+    "powerplant": Case(PowerplantFacade, PowerplantDBFactory, PART_NAMED),
 }
 
 
@@ -83,7 +83,9 @@ def case(request: pytest.FixtureRequest) -> Case:
 
 
 class TestCreateOrUpdateByPageId:
-    def test_inserts_a_new_page(self, test_db_session: Session, case: Case) -> None:
+    def test_create_or_update_by_page_id_inserts_a_new_page(
+        self, test_db_session: Session, case: Case
+    ) -> None:
         facade = case.facade(db_session=test_db_session)
 
         row = facade.create_or_update_by_page_id(
@@ -93,7 +95,7 @@ class TestCreateOrUpdateByPageId:
         assert row.slug == "gundam"
         assert facade.get_slug_keys() == [SlugKey(row.id, 2586, "gundam")]
 
-    def test_updates_a_renamed_page_in_place(
+    def test_create_or_update_by_page_id_updates_a_renamed_page(
         self, test_db_session: Session, mock_utcnow: datetime, case: Case
     ) -> None:
         existing = case.factory(
@@ -113,7 +115,7 @@ class TestCreateOrUpdateByPageId:
         assert row.slug == "rx-78-2-gundam"
         assert row.updated_at != mock_utcnow
 
-    def test_leaves_an_unchanged_page_and_its_updated_at_alone(
+    def test_create_or_update_by_page_id_leaves_an_unchanged_page(
         self, test_db_session: Session, mock_utcnow: datetime, case: Case
     ) -> None:
         """A re-load must not make every row look updated (D5)."""
@@ -129,7 +131,7 @@ class TestCreateOrUpdateByPageId:
         assert row.updated_at == mock_utcnow
 
     @pytest.mark.parametrize("payload", [{}, {"fandom_page_id": None}])
-    def test_rejects_a_payload_without_a_page_id(
+    def test_create_or_update_by_page_id_rejects_no_page_id(
         self, test_db_session: Session, case: Case, payload: dict[str, Any]
     ) -> None:
         facade = case.facade(db_session=test_db_session)
@@ -141,7 +143,7 @@ class TestCreateOrUpdateByPageId:
 
 
 class TestGetSlugKeys:
-    def test_lists_every_row_by_slug(
+    def test_get_slug_keys_lists_every_row_by_slug(
         self, test_db_session: Session, case: Case
     ) -> None:
         zaku = case.factory(**case.payload("Zaku"), fandom_page_id=7305, slug="zaku")
@@ -155,7 +157,7 @@ class TestGetSlugKeys:
             SlugKey(zaku.id, 7305, "zaku"),
         ]
 
-    def test_is_empty_for_an_empty_table(
+    def test_get_slug_keys_is_empty_for_an_empty_table(
         self, test_db_session: Session, case: Case
     ) -> None:
         assert case.facade(db_session=test_db_session).get_slug_keys() == []
