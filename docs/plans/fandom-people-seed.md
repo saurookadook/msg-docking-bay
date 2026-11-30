@@ -190,3 +190,78 @@ Prefix moon with `export PATH="$HOME/.proto/shims:$HOME/.proto/bin:$PATH"`.
     `/api/mechanical-designers/kunio-okawara` serve their rows; the RX-78-2's detail lists its
     pilots, organizations and designers.
   - Count review items by reason, and spot-check ten of each new reason.
+
+## As built (2026-11-30)
+
+### Commits that differ from the plan
+
+- **`feat(backend): add a review reason for organization parent cycles`** is an extra commit,
+  after step 5. Decision 7 sent a looping parent to review without naming a reason; the user
+  chose a new `parent_cycle` reason over reusing one. It is a second migration
+  (`d6f98a8fb615`), since the first had already been committed.
+- **`test(ingest): share the fandom loader test helpers`** is an extra commit before step 6.
+  It moves the load fixtures to `_tests/loaders/conftest.py` and the page builders, reads and
+  snapshot to `_tests/loaders/support.py`, so the people and link tests have modules of their
+  own (`test_fandom_people.py`, `test_fandom_links.py`) instead of growing a 1,000-line file.
+- **`feat(backend): write a link's unknown-work row only when no work is known`** is an extra
+  commit before step 7. Loads are upsert-only, so a pair keeps a work-specific link from an
+  earlier load after its page drops the tag. `create_or_update_unknown_work` on the pilot and
+  organization link facades writes the NULL row only when no specific row exists, so the
+  NULL-or-specific rule holds across loads, not only within one (decision 10).
+- **Step 2** also added `add_pg_enum_values` and `replace_pg_enum` to
+  `db/migrations/alembic_utilities.py`, as ALEM-11 describes. The downgrade deletes review
+  items holding a removed reason before it narrows the type.
+- **Step 5** grew the fixture from 23 to 39 pages and moved PR 4's loader, dump and CLI
+  expectations with it (a Build Fighters unit and its series join the units and works).
+
+### Departures in the code
+
+- **Appearances are tracked per load.** `LoadContext.appearing` holds each appearance a page
+  committed in this load. A tag holds only when both sides are there. An appearance row left by
+  an earlier load, whose page no longer lists that series, does not count: the claim falls back
+  to work unknown and is listed as `missing_appearance`.
+- **A tag resolves by short name, then by work title**, since the wiki now and then tags with a
+  full series name (`[Mobile Suit Gundam: The Origin]`).
+- **A failed parent keeps its children's link when it already has a row**: the ID map starts
+  from the table's slug keys, as for suits. A new parent that fails leaves its children with no
+  parent until the next load.
+- **Designers keep no old slugs**, as parts keep none: a renamed designer page changes the slug
+  in place. `name_ja` stays empty (decision 12).
+- **Piped links name their label.** `plain_text` turns `[[Page|Label]]` into its label, as it
+  did for PR 4's parts, so about 30 link entries written as piped links resolve by the label
+  (`Earth Federation (Advanced Generation)|Earth Federation Forces` resolves to the Universal
+  Century's forces). A known limitation, not a regression.
+- **More character pages than counted.** The plan's 2,704 counted pages that open with the
+  infobox; `find_template` also finds it after another template, so 2,789 load.
+
+### Verified on the 2026-11-15 dump (dev database, over PR 4's load and the dev seed)
+
+- **First load:** 149,890 pages seen, 72,642 upserts issued, and the same 19 errors as PR 4
+  (infoboxes with no `type`), in about 3.5 minutes. PR 4's suits, sheets and works kept their
+  `updated_at`.
+- **Second load:** no new row, no `updated_at` moved, and no link written again.
+- **Catalog:** 2,789 characters, 486 organizations and 181 designers (the dev seed's rows
+  matched in place), with 5,269 character and 727 organization appearances, 3,592 pilot links
+  (3,558 with no work), 6,186 organization links and 1,985 design credits. No pair holds both
+  a work-unknown and a work-specific row.
+- **Spot checks:** Amuro Ray and Sayla Mass pilot the RX-78-2 in *Mobile Suit Gundam*, with no
+  NULL row; the Earth Federation Forces' parent is the Earth Federation; Zeonic manufactures
+  the Zaku II; Kunio Okawara (page 2701) is credited on the RX-78-2; Amuro Ray (Origin) is a
+  character of its own.
+- **API:** `/api/characters/amuro-ray`, `/api/organizations/earth-federation-forces`,
+  `/api/mechanical-designers/kunio-okawara` and the RX-78-2's detail serve the new rows.
+- **Review list:** 3,025 items:
+
+  | Reason | Items |
+  | --- | --- |
+  | `unresolved_name` | 2,093 |
+  | `unexpected_kind` | 715 |
+  | `component_archetype` | 127 |
+  | `unmapped_title` | 48 |
+  | `missing_required` | 19 |
+  | `missing_appearance` | 9 |
+  | `duplicate_short_name` | 7 |
+  | `ambiguous_redirect` | 7 |
+
+  `unexpected_kind` is mostly characters named as manufacturers (473, Build Fighters builders)
+  and operators (165); `parent_cycle` has no item on this dump.
