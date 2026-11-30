@@ -21,7 +21,7 @@ from constants.catalog import (
 )
 from db.base_db import RootDB
 from ingest._tests.dumps import pack_dump, page_xml, saved_pages_xml
-from ingest.loaders.fandom import LoadReport, load_dump
+from ingest.loaders.fandom import NOTE_MAX_LENGTH, LoadReport, load_dump
 from ingest.loaders.fandom_pages import scan
 from ingest.runs import RunStats, SessionFactory
 from ingest.services.fandom_dump import open_dump
@@ -629,6 +629,30 @@ class TestFailingPages:
 
 
 class TestReviewItems:
+    @pytest.mark.parametrize(
+        ("length", "kept"),
+        [(NOTE_MAX_LENGTH, True), (NOTE_MAX_LENGTH + 1, False)],
+        ids=["at the limit", "one over"],
+    )
+    def test_keeps_a_note_up_to_the_length_limit(
+        self, test_db_session: Session, load: Load, length: int, kept: bool
+    ) -> None:
+        note = "x" * length
+        load(
+            with_pages(
+                unit_page(
+                    90003,
+                    title="MS-09X Test Dom",
+                    fields=f"|handheldArmaments=Beam Saber~{note}",
+                )
+            )
+        )
+
+        notes = set(fresh(test_db_session).scalars(select(SpecSheetArmamentDB.note)))
+        item = (90003, "armament", IngestReviewReason.NOTE_TOO_LONG, note)
+        assert (note in notes) is kept
+        assert (item in review_items(test_db_session)) is not kept
+
     def test_lists_what_it_could_not_load(
         self, test_db_session: Session, load: Load
     ) -> None:
