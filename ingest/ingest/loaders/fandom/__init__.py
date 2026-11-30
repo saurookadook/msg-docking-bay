@@ -1,9 +1,11 @@
 """Load a scanned Gundam Wiki dump into the catalog, through facades.
 
-The order follows fandom-dump-seed.md decision 15. First the shared
-rows, each step committed: sources, continuities, parts, then the
+The order follows fandom-dump-seed.md decision 15, as
+fandom-people-seed.md decision 6 extends it. First the shared rows,
+each step committed: sources, continuities, parts, designers, then the
 site-wide review items. Then each work page commits on its own, then
-each unit page twice: first whole (its suit row, sheets, listings,
+each organization page (parents first), each character page, and each
+unit page twice: first whole (its suit row, sheets, listings,
 appearances and redirects), then its lineage, once every suit exists
 for it to name. A page that fails is rolled back alone and listed for
 review, and the load goes on (decision 16).
@@ -13,8 +15,9 @@ gone from the dump keeps its rows, and is only counted.
 
 One module per aggregate: ``context`` holds what every step shares,
 ``shared`` writes sources and continuities, ``parts`` the parts and
-their listings, ``works`` the works, ``suits`` the suits, and ``load``
-runs them in order.
+their listings, ``designers`` the designers, ``works`` the works,
+``organizations`` and ``characters`` the people, ``suits`` the suits,
+and ``load`` runs them in order.
 """
 
 from ingest.loaders.fandom.context import LoadReport

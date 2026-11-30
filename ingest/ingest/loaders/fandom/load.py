@@ -4,13 +4,18 @@ import logging
 from typing import TYPE_CHECKING
 
 from constants.catalog import IngestReviewReason
+from ingest.loaders.fandom.characters import write_characters
 from ingest.loaders.fandom.context import LoadContext, LoadReport, item
+from ingest.loaders.fandom.designers import write_designers
+from ingest.loaders.fandom.organizations import write_organizations
 from ingest.loaders.fandom.parts import PartWriter
 from ingest.loaders.fandom.shared import write_continuities, write_sources
 from ingest.loaders.fandom.suits import SuitWriter
 from ingest.loaders.fandom.works import list_duplicate_short_names, write_works
 from ingest.slugs import SlugPlan, plan_redirect_slugs, plan_slugs
+from models.character.facade import CharacterFacade
 from models.mobile_suit.facade import MobileSuitFacade
+from models.organization.facade import OrganizationFacade
 from models.work.facade import WorkFacade
 
 if TYPE_CHECKING:
@@ -44,16 +49,31 @@ def load_dump(
     write_continuities(context)
     parts = PartWriter(context)
     parts.write_parts()
+    write_designers(context)
     work_keys = WorkFacade(db_session=session).get_slug_keys()
     suit_keys = MobileSuitFacade(db_session=session).get_slug_keys()
+    organization_keys = OrganizationFacade(db_session=session).get_slug_keys()
+    character_keys = CharacterFacade(db_session=session).get_slug_keys()
     work_plan = plan_slugs(
         {work.page.page_id: work.page.title for work in scanned.works}, work_keys
     )
     suit_plan = plan_slugs(
         {unit.page.page_id: unit.page.title for unit in scanned.units}, suit_keys
     )
+    organization_plan = plan_slugs(
+        {page.page.page_id: page.page.title for page in scanned.organizations},
+        organization_keys,
+    )
+    character_plan = plan_slugs(
+        {page.page.page_id: page.page.title for page in scanned.characters},
+        character_keys,
+    )
     work_redirects = _old_slugs(context, plan=work_plan, keys=work_keys)
     suit_redirects = _old_slugs(context, plan=suit_plan, keys=suit_keys)
+    organization_redirects = _old_slugs(
+        context, plan=organization_plan, keys=organization_keys
+    )
+    character_redirects = _old_slugs(context, plan=character_plan, keys=character_keys)
     duplicates = list_duplicate_short_names(context)
     context.replace_items(None, context.site_items)
     session.commit()
@@ -65,10 +85,25 @@ def load_dump(
         redirects=work_redirects,
         duplicates=duplicates,
     )
+    write_organizations(
+        context,
+        plan=organization_plan,
+        keys=organization_keys,
+        redirects=organization_redirects,
+    )
+    write_characters(
+        context, plan=character_plan, keys=character_keys, redirects=character_redirects
+    )
     SuitWriter(context, parts=parts).write_suits(
         plan=suit_plan, keys=suit_keys, redirects=suit_redirects
     )
-    _count_gone(context, work_keys=work_keys, suit_keys=suit_keys)
+    _count_gone(
+        context,
+        work_keys=work_keys,
+        suit_keys=suit_keys,
+        organization_keys=organization_keys,
+        character_keys=character_keys,
+    )
     return context.report
 
 
@@ -134,24 +169,35 @@ def _count_gone(
     *,
     work_keys: Sequence[SlugKey],
     suit_keys: Sequence[SlugKey],
+    organization_keys: Sequence[SlugKey],
+    character_keys: Sequence[SlugKey],
 ) -> None:
     """Count the rows whose pages the dump lacks; they are kept."""
     report, scanned = context.report, context.scanned
-    loaded_works = {work.page.page_id for work in scanned.works}
-    loaded_units = {unit.page.page_id for unit in scanned.units}
-    report.gone_works = sum(
-        1
-        for key in work_keys
-        if key.fandom_page_id and key.fandom_page_id not in loaded_works
+    report.gone_works = _gone(work_keys, {page.page.page_id for page in scanned.works})
+    report.gone_suits = _gone(suit_keys, {page.page.page_id for page in scanned.units})
+    report.gone_organizations = _gone(
+        organization_keys, {page.page.page_id for page in scanned.organizations}
     )
-    report.gone_suits = sum(
-        1
-        for key in suit_keys
-        if key.fandom_page_id and key.fandom_page_id not in loaded_units
+    report.gone_characters = _gone(
+        character_keys, {page.page.page_id for page in scanned.characters}
     )
-    if report.gone_works or report.gone_suits:
+    gone = (
+        report.gone_works,
+        report.gone_suits,
+        report.gone_organizations,
+        report.gone_characters,
+    )
+    if any(gone):
         logger.info(
-            "Kept rows whose pages the dump lacks: works=%s suits=%s",
-            report.gone_works,
-            report.gone_suits,
+            "Kept rows whose pages the dump lacks: works=%s suits=%s "
+            "organizations=%s characters=%s",
+            *gone,
         )
+
+
+def _gone(keys: Sequence[SlugKey], loaded: set[int]) -> int:
+    """Count the rows with a page ID no loaded page has."""
+    return sum(
+        1 for key in keys if key.fandom_page_id and key.fandom_page_id not in loaded
+    )

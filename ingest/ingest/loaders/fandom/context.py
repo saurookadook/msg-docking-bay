@@ -3,6 +3,7 @@
 import logging
 from collections import Counter
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import TYPE_CHECKING, Final, NotRequired, Protocol, TypedDict
 
 from constants.catalog import IngestReviewReason, SourceKind
@@ -18,10 +19,20 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from ingest.loaders.fandom_pages import PageMeta, ScannedDump
+    from ingest.parsers.fandom_infobox import Appearance
 
 logger = logging.getLogger(__name__)
 
 KIND: Final = SourceKind.FANDOM_PAGE
+
+
+class PageKind(StrEnum):
+    """What a loaded page is, by the infobox it opens with."""
+
+    UNIT = "unit"
+    WORK = "work"
+    CHARACTER = "character"
+    ORGANIZATION = "organization"
 
 
 class ReviewItem(TypedDict):
@@ -42,6 +53,8 @@ class LoadReport:
     gone_suits: int = 0
     """Suits with a page ID that no unit page in this dump has."""
     gone_works: int = 0
+    gone_characters: int = 0
+    gone_organizations: int = 0
     review_items: Counter[IngestReviewReason] = field(
         default_factory=Counter[IngestReviewReason]
     )
@@ -80,6 +93,19 @@ class LoadContext:
         self.continuity_ids: dict[str, uuid.UUID] = {}
         self.work_ids: dict[int, uuid.UUID] = {}
         self.suit_ids: dict[int, uuid.UUID] = {}
+        self.character_ids: dict[int, uuid.UUID] = {}
+        self.organization_ids: dict[int, uuid.UUID] = {}
+        self.designer_ids: dict[str, uuid.UUID] = {}
+        """Each written designer, by ``designer_key``."""
+        self.page_kinds: dict[int, PageKind] = {
+            **{work.page.page_id: PageKind.WORK for work in scanned.works},
+            **{unit.page.page_id: PageKind.UNIT for unit in scanned.units},
+            **{page.page.page_id: PageKind.CHARACTER for page in scanned.characters},
+            **{
+                page.page.page_id: PageKind.ORGANIZATION
+                for page in scanned.organizations
+            },
+        }
         self._reviews: IngestReviewItemFacade = IngestReviewItemFacade(
             db_session=session
         )
@@ -95,6 +121,29 @@ class LoadContext:
     def suit_id(self, title: str) -> uuid.UUID | None:
         """Return the written suit a title is, or redirects to."""
         return self._row_id(title, self.suit_ids)
+
+    def appearance_work_ids(
+        self, appearances: Iterable[Appearance], items: list[ReviewItem]
+    ) -> list[uuid.UUID]:
+        """Return the works a page's ``series`` names, each once.
+
+        A series that resolves to no written work is listed in
+        ``items`` (decision 5).
+        """
+        found: dict[uuid.UUID, None] = {}
+        for appearance in appearances:
+            work_id = self.work_id(appearance.title)
+            if work_id is None:
+                items.append(
+                    item(
+                        IngestReviewReason.UNRESOLVED_NAME,
+                        field_name="series",
+                        value=appearance.title,
+                    )
+                )
+                continue
+            found[work_id] = None
+        return list(found)
 
     def replace_items(self, page: PageMeta | None, items: Iterable[ReviewItem]) -> None:
         """Replace a page's review items; ``None`` for site-wide ones.

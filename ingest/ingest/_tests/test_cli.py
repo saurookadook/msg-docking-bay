@@ -135,7 +135,8 @@ class TestFandomSeed:
         """12 of the 39 saved pages are units of a type in scope.
 
         The rest are a fighter and a ship, four works, four parts, three
-        redirects, a template, and the people this seed does not load.
+        redirects, a template, seven characters, five organizations and
+        a designer.
         """
         assert (
             test_db_session.scalar(select(func.count()).select_from(MobileSuitDB)) == 12
@@ -148,7 +149,7 @@ class TestFandomSeed:
         out = capsys.readouterr().out
         assert "Pages seen" in out
         assert "unresolved_name" in out
-        assert "0 suits, 0 works" in out
+        assert "0 suits, 0 works, 0 organizations, 0 characters" in out
 
     def test_exits_1_for_a_missing_dump(
         self,

@@ -15,12 +15,18 @@ from ingest._tests.dumps import page_xml, saved_pages_xml
 from ingest.loaders.fandom import LoadReport
 from ingest.runs import RunStats
 from models.armament.db import ArmamentDB
+from models.character.db import CharacterDB
+from models.character_appearance.db import CharacterAppearanceDB
+from models.character_slug_redirect.db import CharacterSlugRedirectDB
 from models.continuity.db import ContinuityDB
 from models.ingest_review_item.db import IngestReviewItemDB
+from models.mechanical_designer.db import MechanicalDesignerDB
 from models.mobile_suit.db import MobileSuitDB
 from models.mobile_suit_appearance.db import MobileSuitAppearanceDB
 from models.mobile_suit_relation.db import MobileSuitRelationDB
 from models.mobile_suit_slug_redirect.db import MobileSuitSlugRedirectDB
+from models.organization.db import OrganizationDB
+from models.organization_appearance.db import OrganizationAppearanceDB
 from models.powerplant.db import PowerplantDB
 from models.source.db import SourceDB
 from models.spec_sheet.db import SpecSheetDB
@@ -152,12 +158,18 @@ def snapshot(session: Session) -> dict[str, int | datetime | None]:
     fresh(session)
     counted = (
         ArmamentDB,
+        CharacterAppearanceDB,
+        CharacterDB,
+        CharacterSlugRedirectDB,
         ContinuityDB,
         IngestReviewItemDB,
+        MechanicalDesignerDB,
         MobileSuitAppearanceDB,
         MobileSuitDB,
         MobileSuitRelationDB,
         MobileSuitSlugRedirectDB,
+        OrganizationAppearanceDB,
+        OrganizationDB,
         PowerplantDB,
         SourceDB,
         SpecSheetArmamentDB,
@@ -171,8 +183,11 @@ def snapshot(session: Session) -> dict[str, int | datetime | None]:
     }
     for model in (
         ArmamentDB,
+        CharacterDB,
         ContinuityDB,
+        MechanicalDesignerDB,
         MobileSuitDB,
+        OrganizationDB,
         SourceDB,
         SpecSheetDB,
         WorkDB,

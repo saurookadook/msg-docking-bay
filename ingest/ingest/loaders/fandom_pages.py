@@ -13,8 +13,12 @@ from pydantic import AwareDatetime
 
 from ingest.errors import InfoboxError
 from ingest.parsers.fandom_infobox import (
+    CharacterInfobox,
+    FactionInfobox,
     MobileWeaponInfobox,
     SeriesInfobox,
+    parse_character,
+    parse_faction,
     parse_mobile_weapon,
     parse_series,
 )
@@ -65,6 +69,20 @@ class WorkPage(ValueObject, frozen=True):
     page: PageMeta
 
 
+class CharacterPage(ValueObject, frozen=True):
+    """A character page, with its parsed infobox."""
+
+    infobox: CharacterInfobox
+    page: PageMeta
+
+
+class OrganizationPage(ValueObject, frozen=True):
+    """An organization (faction) page, with its parsed infobox."""
+
+    infobox: FactionInfobox
+    page: PageMeta
+
+
 class InvalidPage(ValueObject, frozen=True):
     """A page whose infobox lacks a required field (SOUP-12)."""
 
@@ -79,9 +97,11 @@ class ScannedDump(ValueObject, frozen=True):
 
     articles: Mapping[str, PageRef]
     """Main-namespace articles, by ``title_key``."""
+    characters: tuple[CharacterPage, ...]
     invalid: tuple[InvalidPage, ...]
     newest_revision_at: AwareDatetime | None
     """The newest revision in the whole dump: the run's watermark."""
+    organizations: tuple[OrganizationPage, ...]
     pages_seen: int
     redirects: Mapping[str, Redirect]
     """Main-namespace redirects, by ``title_key``."""
@@ -142,8 +162,10 @@ def scan(pages: Iterable[DumpPage]) -> ScannedDump:
         sorted_pages.add(page)
     return ScannedDump(
         articles=articles,
+        characters=tuple(sorted_pages.characters),
         invalid=tuple(sorted_pages.invalid),
         newest_revision_at=newest,
+        organizations=tuple(sorted_pages.organizations),
         pages_seen=seen,
         redirects=redirects,
         units=tuple(sorted_pages.units),
@@ -166,6 +188,8 @@ class _SortedPages:
     """The infobox pages ``scan`` has parsed so far, by kind."""
 
     def __init__(self) -> None:
+        self.characters: list[CharacterPage] = []
+        self.organizations: list[OrganizationPage] = []
         self.invalid: list[InvalidPage] = []
         self.units: list[UnitPage] = []
         self.works: list[WorkPage] = []
@@ -187,3 +211,11 @@ class _SortedPages:
         work = parse_series(title=page.title, text=page.text)
         if work is not None:
             self.works.append(WorkPage(infobox=work, page=meta))
+            return
+        character = parse_character(title=page.title, text=page.text)
+        if character is not None:
+            self.characters.append(CharacterPage(infobox=character, page=meta))
+            return
+        faction = parse_faction(title=page.title, text=page.text)
+        if faction is not None:
+            self.organizations.append(OrganizationPage(infobox=faction, page=meta))

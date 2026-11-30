@@ -15,8 +15,11 @@ def write_sources(context: LoadContext) -> None:
     """Write one source row per loaded page, then commit."""
     sources = SourceFacade(db_session=context.session)
     scanned = context.scanned
-    pages = [work.page for work in scanned.works] + [
-        unit.page for unit in scanned.units
+    pages = [
+        *(work.page for work in scanned.works),
+        *(unit.page for unit in scanned.units),
+        *(character.page for character in scanned.characters),
+        *(organization.page for organization in scanned.organizations),
     ]
     for page in pages:
         source = sources.create_or_update(
