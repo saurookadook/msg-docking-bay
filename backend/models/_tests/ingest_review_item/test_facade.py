@@ -1,3 +1,4 @@
+import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -16,7 +17,11 @@ def stored(test_db_session: Session) -> list[tuple[int | None, str]]:
         for page_id, value in test_db_session.execute(
             select(
                 IngestReviewItemDB.fandom_page_id, IngestReviewItemDB.value
-            ).order_by(IngestReviewItemDB.fandom_page_id, IngestReviewItemDB.value)
+            ).order_by(
+                IngestReviewItemDB.fandom_page_id,
+                IngestReviewItemDB.value,
+                IngestReviewItemDB.id,
+            )
         )
     ]
 
@@ -99,3 +104,23 @@ class TestReplaceForPage:
 
         assert len(items) == 1
         assert stored(test_db_session) == [(2586, "Mercury Promenade")]
+
+    @pytest.mark.parametrize(
+        "key",
+        ["note", "fandom_page_id", "source_kind"],
+        ids=["unknown", "a key", "kind"],
+    )
+    def test_rejects_an_item_key_it_does_not_take(
+        self, test_db_session: Session, key: str
+    ) -> None:
+        """SQLA-26: an item holds only the columns an item may set."""
+        IngestReviewItemDBFactory(fandom_page_id=2586)
+        test_db_session.flush()
+        item = {"field": "series", "reason": UNRESOLVED, "value": "MSG", key: 1}
+
+        with pytest.raises(ValueError, match=f"Not item columns.*: {key}"):
+            IngestReviewItemFacade(db_session=test_db_session).replace_for_page(
+                source_kind=FANDOM, fandom_page_id=2586, items=[item]
+            )
+
+        assert stored(test_db_session) != []
