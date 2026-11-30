@@ -148,6 +148,25 @@ they win:
 - **Lineage follows the infobox template's own suffixes.** `archetype~V` is `variant_of`, a
   plain `archetype` is `developed_from`, and `archetype~C` goes to review. Other `tabs` are
   `alternate_version_of` the first tab.
+
+PR 4's review (2026-11-29) changed these as built. Details are in `fandom-dump-seed.md` § As
+built, "Review fixes". PR 4b builds on them:
+
+- **The loader is a package**, `ingest/ingest/loaders/fandom/`, with one module per aggregate
+  and a `LoadContext` the steps share. PR 4b adds its people as new modules there, run from
+  `load.py`. Parsed values are frozen Pydantic models on `ingest/ingest/value_object.py`'s
+  `ValueObject` (PYD-10).
+- **A page commits whole.** A unit page's first pass writes the suit with everything that
+  hangs from it. Only lineage, which can name any suit, waits for a second pass. PR 4b's
+  appearances and links belong in the first pass of their own page.
+- **Review items** are `ReviewItem` TypedDicts whose `value` is the offending text alone. The
+  key includes `page_title`, so a site-wide item can name what it is about. The facade refuses
+  any other key.
+- **Slugs:** non-ASCII punctuation (an en dash, a curly apostrophe, `〈 〉`) is a word break.
+  Only a non-ASCII letter with no mapping sends a title to review. A renamed row's old slug
+  that a wiki redirect claims for another page is kept by neither, and goes to review.
+- **Counts:** `total_thrust_kg` is always the sum of the itemised thrusters. Equipment and
+  material listings store no counts until issue #41 adds the columns.
 - **Part notes are capped at 200 characters.** Every wiki redirect page to a loaded page becomes
   an old slug. Greek letters fold to their English names.
 
@@ -202,6 +221,8 @@ written permission for any automated access, `api.php` included (see
       gets `-<fandom_page_id>`, or `-<qid>` for a work with no Fandom page.
     - **Non-ASCII titles.** Titles are ASCII-folded, with a hand-kept symbol map (`∀` → `turn-a`).
       A title that still has an unmapped character goes to the review list, with no guessed slug.
+      *As built in PR 4:* non-ASCII punctuation counts as a word break, not an unmapped
+      character.
     - **`updated_at` changes only with the data.** The upsert's `DO UPDATE` has a `WHERE` that skips
       rows whose values are unchanged. Test it with a no-change re-load.
     - **Cap part notes.** A `note` on a part junction longer than the cap goes to the review list,
@@ -256,6 +277,9 @@ written permission for any automated access, `api.php` included (see
 - **Re-baseline:** if the watermark is older than the wiki's recent-changes retention
   (`$wgRCMaxAge`, 90 days by default; check it at the start of this PR), run the baseline again
   instead of the delta.
+- *From PR 4 (as built):* the sync reuses `scan`'s page types and `loaders/fandom/`, a page at
+  a time. A re-fetched page then commits whole, as a dump page does, and the guarded upserts
+  leave unchanged rows' `updated_at` alone. A page's review items are replaced with its rows.
 - Without permission, this phase becomes "re-run 3a on each fresh dump" and needs no new code.
 - Checkpoints: `feat(ingest): add the Gundam Wiki API client` → `feat(ingest): baseline Gundam Wiki
   pages against current revisions` → `feat(ingest): sync Gundam Wiki changes since the watermark`.
@@ -268,6 +292,8 @@ Branch `feat/add-wikimedia-ingest`.
     pages. This phase matches them on `P6262` = `fandom_page_id` and enriches them with QIDs,
     cross-IDs and work relations. It creates only the works that have no Fandom page, with
     slugs suffixed `-<qid>` on a collision.
+  - *From PR 4's review:* plan the slugs with `ingest/ingest/slugs.py`'s `plan_slugs`, over
+    `WorkFacade.get_slug_keys()`, which was named `get_all_slug_keys` before the review.
 - `ingest/ingest/services/wikipedia.py` uses the Action API (EN and JA) for series-level facts and page links only, with no copied prose.
 - A linker matches Fandom suits to works and creates `mobile_suit_appearances` rows from the infobox "first appearance" and "appearances" fields. Matches it cannot resolve go to a review list and are not guessed. It also sets each work's continuity from the `era` of the Fandom suits that appear in it. Works whose suits span several eras go to the review list.
 - Checkpoints: `feat(ingest): load works and cross-IDs from Wikidata` → `feat(ingest): enrich works from Wikipedia` → `feat(ingest): link mobile suits to their works`.
