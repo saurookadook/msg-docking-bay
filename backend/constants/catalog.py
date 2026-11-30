@@ -181,6 +181,9 @@ class IngestReviewReason(StrEnum):
     MISSING_APPEARANCE = "missing_appearance"
     """A link's work in which one side has no appearance, so the link
     is kept with its work unknown."""
+    PARENT_CYCLE = "parent_cycle"
+    """An organization whose chain of parents comes back to itself, so
+    it is written with no parent."""
 
 
 class LicenseDetails(NamedTuple):

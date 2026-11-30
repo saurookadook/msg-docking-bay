@@ -100,7 +100,11 @@ class TestIngestReviewItemDB:
 
     @pytest.mark.parametrize(
         "reason",
-        [IngestReviewReason.UNEXPECTED_KIND, IngestReviewReason.MISSING_APPEARANCE],
+        [
+            IngestReviewReason.UNEXPECTED_KIND,
+            IngestReviewReason.MISSING_APPEARANCE,
+            IngestReviewReason.PARENT_CYCLE,
+        ],
     )
     def test_stores_a_people_link_reason(
         self, test_db_session: Session, reason: IngestReviewReason
