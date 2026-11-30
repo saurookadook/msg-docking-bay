@@ -28,6 +28,12 @@ class IngestReviewItemDB(BaseDB, CreatedAtDB):
     field: Mapped[str]
     """The infobox field, or ``title`` for the page title itself."""
     page_title: Mapped[str | None]
+    """The page's title, or for a site-wide item the thing it is about
+    (a part that could not be written); null when there is none.
+
+    In the item's key: two site-wide items with the same field, value
+    and reason can be about two different parts.
+    """
     reason: Mapped[IngestReviewReason] = mapped_column(INGEST_REVIEW_REASON_DB_TYPE)
     source_kind: Mapped[SourceKind] = mapped_column(SOURCE_KIND_DB_TYPE)
     value: Mapped[str]
@@ -45,6 +51,7 @@ class IngestReviewItemDB(BaseDB, CreatedAtDB):
         UniqueConstraint(
             "source_kind",
             "fandom_page_id",
+            "page_title",
             "field",
             "value",
             "reason",

@@ -75,6 +75,21 @@ class TestIngestReviewItemDB:
             "ingest_review_items_item_key",
         )
 
+    def test_allows_one_site_wide_item_for_two_titles(
+        self, test_db_session: Session
+    ) -> None:
+        """Two parts failing with the same error are two items."""
+        for title in ("Beam Saber", "Beam Rifle"):
+            IngestReviewItemDBFactory(
+                fandom_page_id=None,
+                field="armament",
+                page_title=title,
+                reason=IngestReviewReason.PAGE_FAILED,
+                value="23514 ck_armaments_name_not_empty",
+            )
+
+        test_db_session.flush()
+
     def test_allows_one_value_for_two_reasons(self, test_db_session: Session) -> None:
         IngestReviewItemDBFactory(reason=IngestReviewReason.UNRESOLVED_NAME)
         IngestReviewItemDBFactory(reason=IngestReviewReason.NOTE_TOO_LONG)
