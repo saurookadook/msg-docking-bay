@@ -144,6 +144,71 @@ class TestOpenDump:
         ):
             pass
 
+    @pytest.mark.parametrize(
+        "name", ["../escape.xml", "/etc/escape.xml", "a/../../escape.xml", ""]
+    )
+    def test_rejects_an_unsafe_entry_name(
+        self, tmp_path: Path, mocker: MockerFixture, name: str
+    ) -> None:
+        dump_path = pack_dump(tmp_path, export(), modified_at=MADE_AT)
+        unsafe = SimpleNamespace(
+            creationtime=MADE_AT, filename=name, is_directory=False, uncompressed=0
+        )
+        mocker.patch.object(
+            py7zr.SevenZipFile, "list", autospec=True, return_value=[unsafe]
+        )
+        extract = mocker.patch.object(py7zr.SevenZipFile, "extractall", autospec=True)
+
+        with (
+            pytest.raises(FandomDumpError, match="names its file unsafely"),
+            open_dump(dump_path),
+        ):
+            pass
+        extract.assert_not_called()
+
+    @pytest.mark.parametrize(
+        ("timestamp", "revision_at"),
+        [
+            ("2026-11-15T21:12:48Z", datetime(2026, 11, 15, 21, 12, 48, tzinfo=UTC)),
+            # No offset: MediaWiki's times are UTC.
+            ("2026-11-15T21:12:48", datetime(2026, 11, 15, 21, 12, 48, tzinfo=UTC)),
+            (
+                "2026-11-15T23:12:48+02:00",
+                datetime(2026, 11, 15, 21, 12, 48, tzinfo=UTC),
+            ),
+        ],
+    )
+    def test_reads_a_revision_time_in_utc(
+        self, tmp_path: Path, timestamp: str, revision_at: datetime
+    ) -> None:
+        xml = export(page_xml(page_id=1, title="X", revisions=[(1, timestamp, "")]))
+
+        (page,) = read_all(pack_dump(tmp_path, xml, modified_at=MADE_AT))
+
+        assert page.revision_at == revision_at
+        assert page.revision_at.tzinfo is UTC
+
+    def test_rejects_a_bad_revision_time(self, tmp_path: Path) -> None:
+        xml = export(page_xml(page_id=1, title="X", revisions=[(1, "soon", "")]))
+        dump_path = pack_dump(tmp_path, xml, modified_at=MADE_AT)
+
+        with pytest.raises(FandomDumpError, match="bad timestamp: 'soon'"):
+            read_all(dump_path)
+
+    def test_rejects_a_redirect_with_no_title(self, tmp_path: Path) -> None:
+        xml = export(
+            page_xml(
+                page_id=1,
+                title="Nowhere",
+                redirect_to="",
+                revisions=[(1, "2020-01-01T00:00:00Z", "")],
+            )
+        )
+        dump_path = pack_dump(tmp_path, xml, modified_at=MADE_AT)
+
+        with pytest.raises(FandomDumpError, match="'Nowhere' redirects to no title"):
+            read_all(dump_path)
+
     def test_rejects_malformed_xml(self, tmp_path: Path) -> None:
         dump_path = pack_dump(tmp_path, "<mediawiki><page>", modified_at=MADE_AT)
 

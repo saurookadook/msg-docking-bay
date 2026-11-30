@@ -13,7 +13,7 @@ from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Final
 from urllib.parse import quote
 
@@ -78,7 +78,8 @@ def open_dump(path: Path) -> Generator[Dump]:
 
     Raises:
         FandomDumpError: The file is missing, not a 7z archive, does
-            not hold exactly one file, or records no time for it.
+            not hold exactly one file, names it with an absolute or
+            ``..`` path, or records no time for it.
     """
     if not path.is_file():
         raise FandomDumpError(f"No dump file at '{path}'")
@@ -90,6 +91,7 @@ def open_dump(path: Path) -> Generator[Dump]:
                     raise FandomDumpError(
                         f"Expected one file in '{path.name}', found {len(entries)}"
                     )
+                _check_entry_name(entries[0].filename, path)
                 archive.extractall(path=folder)
         except Bad7zFile as exc:
             raise FandomDumpError(f"'{path.name}' is not a 7z archive") from exc
@@ -117,6 +119,17 @@ def page_url(title: str) -> str:
     return f"https://{HOST}/wiki/" + quote(title.replace(" ", "_"), safe=":/,!()'")
 
 
+def _check_entry_name(name: str, path: Path) -> None:
+    """Refuse an entry name that would land outside the temp folder.
+
+    A dump comes from Fandom, but the archive is still outside input
+    (PY-49): an absolute name or a ``..`` part could write anywhere.
+    """
+    parts = PurePosixPath(name.replace("\\", "/")).parts
+    if not parts or PurePosixPath(name).is_absolute() or ".." in parts:
+        raise FandomDumpError(f"'{path.name}' names its file unsafely: '{name}'")
+
+
 def _iter_pages(xml_path: Path) -> Iterator[DumpPage]:
     with xml_path.open("rb") as stream:
         for _, element in ET.iterparse(stream, events=("end",)):
@@ -138,16 +151,37 @@ def _read_page(page: ET.Element) -> DumpPage:
         raise FandomDumpError(f"Page '{_text(page, 'title')}' has no revision")
     newest = max(revisions, key=lambda revision: _text(revision, "timestamp"))
     redirect = page.find(f"{_EXPORT_NS}redirect")
+    redirect_to = None if redirect is None else redirect.get("title")
+    if redirect is not None and not redirect_to:
+        raise FandomDumpError(f"Page '{_text(page, 'title')}' redirects to no title")
     return DumpPage(
         namespace=int(_text(page, "ns")),
         page_id=int(_text(page, "id")),
-        redirect_to=None if redirect is None else redirect.get("title"),
-        revision_at=datetime.fromisoformat(_text(newest, "timestamp")),
+        redirect_to=redirect_to,
+        revision_at=_timestamp(_text(newest, "timestamp")),
         revision_id=int(_text(newest, "id")),
         # A revision whose text was deleted has an empty <text/>.
         text=newest.findtext(f"{_EXPORT_NS}text") or "",
         title=_text(page, "title"),
     )
+
+
+def _timestamp(value: str) -> datetime:
+    """Read a revision's timestamp, in UTC.
+
+    MediaWiki writes ``2026-11-15T21:12:48Z``; a value with no offset
+    is taken as UTC too, so every ``revision_at`` is aware (PY-24).
+
+    Raises:
+        FandomDumpError: The value is not an ISO 8601 timestamp.
+    """
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError as exc:
+        raise FandomDumpError(f"A revision has a bad timestamp: '{value}'") from exc
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
 
 
 def _text(element: ET.Element, child: str) -> str:
