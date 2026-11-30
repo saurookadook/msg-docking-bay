@@ -625,7 +625,9 @@ class _Loader:
         """Return each page's old slugs, less any that are doubtful.
 
         A page's old slugs are its own past ones and its redirect
-        pages' (decision 7).
+        pages' (decision 7). A renamed row's old slug that a redirect
+        page claims for another page is doubtful too: neither keeps it,
+        and it is listed for review.
         """
         current: dict[str, int | None] = {
             key.slug: key.fandom_page_id
@@ -638,11 +640,21 @@ class _Loader:
             self.site_items.append(
                 _item(IngestReviewReason.AMBIGUOUS_REDIRECT, "redirect", title)
             )
+        clashes = {
+            slug
+            for slug, page_id in from_wiki.redirects.items()
+            if plan.redirects.get(slug, page_id) != page_id
+        }
+        for slug in sorted(clashes):
+            self.site_items.append(
+                _item(IngestReviewReason.AMBIGUOUS_REDIRECT, "redirect", slug)
+            )
         by_page: dict[int, list[str]] = {}
         for old_slug, page_id in sorted(
             {**from_wiki.redirects, **plan.redirects}.items()
         ):
-            by_page.setdefault(page_id, []).append(old_slug)
+            if old_slug not in clashes:
+                by_page.setdefault(page_id, []).append(old_slug)
         return by_page
 
     def _resolve_part(self, part: Part) -> PageRef | None:

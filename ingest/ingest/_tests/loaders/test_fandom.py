@@ -409,6 +409,26 @@ class TestReloads:
         assert after.id == before
         assert redirect.mobile_suit_id == before
 
+    def test_lists_an_old_slug_a_redirect_claims_for_another_page(
+        self, test_db_session: Session, load: Load
+    ) -> None:
+        """Neither the renamed suit nor the redirect target gets it."""
+        load(saved_pages_xml())
+        xml = with_pages(
+            redirect_page(90020, "RX-78-2 Gundam", "MS-06F Zaku II"),
+            xml=renamed("RX-78-2 Gundam", "RX-78-2 First Gundam"),
+        )
+
+        load(xml)
+
+        assert test_db_session.get(MobileSuitSlugRedirectDB, "rx-78-2-gundam") is None
+        assert (
+            None,
+            "redirect",
+            IngestReviewReason.AMBIGUOUS_REDIRECT,
+            "rx-78-2-gundam",
+        ) in review_items(test_db_session)
+
     def test_keeps_a_stale_redirect_when_a_title_comes_back(
         self, test_db_session: Session, load: Load
     ) -> None:
