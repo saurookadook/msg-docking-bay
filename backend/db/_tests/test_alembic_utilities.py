@@ -67,6 +67,8 @@ class TestPgEnumHelpers:
     def test_replaces_a_type_with_fewer_values_keeping_its_rows(
         self, test_db_session: Session
     ) -> None:
+        """The old type is renamed ``<name>_old`` before it is dropped,
+        so no labels under that name shows it is gone."""
         context = MigrationContext.configure(test_db_session.connection())
 
         with Operations.context(context):
