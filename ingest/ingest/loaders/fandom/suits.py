@@ -74,7 +74,9 @@ class SuitWriter:
                 continue
             written[page.page_id] = (unit, items)
             suit_id = context.suit_ids[page.page_id]
-            context.appearing.update((suit_id, work_id) for work_id in work_ids)
+            context.committed_appearances.update(
+                (suit_id, work_id) for work_id in work_ids
+            )
         for unit, items in written.values():
             try:
                 self._write_relations(unit, items)

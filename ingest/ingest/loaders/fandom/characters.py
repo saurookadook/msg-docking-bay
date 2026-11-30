@@ -68,4 +68,4 @@ def write_characters(
             context.fail(page, exc)
             continue
         context.character_ids[page.page_id] = row.id
-        context.appearing.update((row.id, work_id) for work_id in work_ids)
+        context.committed_appearances.update((row.id, work_id) for work_id in work_ids)

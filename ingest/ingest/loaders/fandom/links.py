@@ -19,7 +19,8 @@ page, in its second pass, once every appearance is written:
 
 import uuid
 from collections import Counter
-from typing import TYPE_CHECKING, Final
+from functools import partial
+from typing import TYPE_CHECKING, Any, Final, Protocol
 
 from constants.catalog import IngestReviewReason, MobileSuitOrganizationRole
 from ingest.loaders.fandom.context import LoadContext, PageKind, ReviewItem, item
@@ -34,7 +35,7 @@ from models.mobile_suit_organization.facade import MobileSuitOrganizationFacade
 from models.mobile_suit_pilot.facade import MobileSuitPilotFacade
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
     from ingest.loaders.fandom_pages import UnitPage
     from ingest.parsers.fandom_infobox import Claim
@@ -42,6 +43,16 @@ if TYPE_CHECKING:
 ORGANIZATION_FIELD_NAMES: Final = {
     role: field_name for field_name, role in ORGANIZATION_FIELDS.items()
 }
+
+
+class _LinkFacade(Protocol):
+    """What the pilot and organization link facades share."""
+
+    def create_or_update(self, *, payload: Mapping[str, Any]) -> object: ...
+
+    def create_or_update_unknown_work(
+        self, *, payload: Mapping[str, Any]
+    ) -> object | None: ...
 
 
 class LinkWriter:
@@ -82,25 +93,25 @@ class LinkWriter:
             if character_id is None:
                 continue
             works.setdefault(character_id, set()).update(
-                self._works(
-                    claim, sides=(character_id, suit_id), field=PILOT_FIELD, items=items
+                self._verified_works(
+                    claim,
+                    link_ids=(character_id, suit_id),
+                    field=PILOT_FIELD,
+                    items=items,
                 )
             )
         for character_id, work_ids in works.items():
-            pair = {"character_id": character_id, "mobile_suit_id": suit_id}
-            if work_ids:
-                self._pilots.delete_unknown_work(
-                    character_id=character_id, mobile_suit_id=suit_id
-                )
-                for work_id in sorted(work_ids):
-                    self._pilots.create_or_update(
-                        payload={**pair, "source_id": source_id, "work_id": work_id}
-                    )
-                    context.stats.rows_written += 1
-            elif self._pilots.create_or_update_unknown_work(
-                payload={**pair, "source_id": source_id}
-            ):
-                context.stats.rows_written += 1
+            self._write_rows(
+                self._pilots,
+                {"character_id": character_id, "mobile_suit_id": suit_id},
+                work_ids,
+                source_id=source_id,
+                delete_unknown=partial(
+                    self._pilots.delete_unknown_work,
+                    character_id=character_id,
+                    mobile_suit_id=suit_id,
+                ),
+            )
 
     def _write_organizations(self, unit: UnitPage, items: list[ReviewItem]) -> None:
         context = self.context
@@ -118,32 +129,30 @@ class LinkWriter:
             if organization_id is None:
                 continue
             works.setdefault((organization_id, role), set()).update(
-                self._works(
+                self._verified_works(
                     claim,
-                    sides=(organization_id, suit_id),
+                    link_ids=(organization_id, suit_id),
                     field=ORGANIZATION_FIELD_NAMES[role],
                     items=items,
                 )
             )
         for (organization_id, role), work_ids in works.items():
-            link = {
-                "mobile_suit_id": suit_id,
-                "organization_id": organization_id,
-                "role": role,
-            }
-            if work_ids:
-                self._organizations.delete_unknown_work(
-                    mobile_suit_id=suit_id, organization_id=organization_id, role=role
-                )
-                for work_id in sorted(work_ids):
-                    self._organizations.create_or_update(
-                        payload={**link, "source_id": source_id, "work_id": work_id}
-                    )
-                    context.stats.rows_written += 1
-            elif self._organizations.create_or_update_unknown_work(
-                payload={**link, "source_id": source_id}
-            ):
-                context.stats.rows_written += 1
+            self._write_rows(
+                self._organizations,
+                {
+                    "mobile_suit_id": suit_id,
+                    "organization_id": organization_id,
+                    "role": role,
+                },
+                work_ids,
+                source_id=source_id,
+                delete_unknown=partial(
+                    self._organizations.delete_unknown_work,
+                    mobile_suit_id=suit_id,
+                    organization_id=organization_id,
+                    role=role,
+                ),
+            )
 
     def _write_designers(self, unit: UnitPage, items: list[ReviewItem]) -> None:
         context = self.context
@@ -176,6 +185,31 @@ class LinkWriter:
             )
             context.stats.rows_written += 1
 
+    def _write_rows(
+        self,
+        facade: _LinkFacade,
+        link: Mapping[str, object],
+        work_ids: set[uuid.UUID],
+        *,
+        source_id: uuid.UUID,
+        delete_unknown: Callable[[], int],
+    ) -> None:
+        """Write a link's rows: one per work, or one "work unknown".
+
+        A link with works loses its "work unknown" row (decision 10).
+        """
+        if work_ids:
+            delete_unknown()
+            for work_id in sorted(work_ids):
+                facade.create_or_update(
+                    payload={**link, "source_id": source_id, "work_id": work_id}
+                )
+                self.context.stats.rows_written += 1
+        elif facade.create_or_update_unknown_work(
+            payload={**link, "source_id": source_id}
+        ):
+            self.context.stats.rows_written += 1
+
     def _linked_id(
         self,
         name: str,
@@ -195,15 +229,20 @@ class LinkWriter:
         )
         return ids.get(page_id) if page_id is not None else None
 
-    def _works(
+    def _verified_works(
         self,
         claim: Claim,
         *,
-        sides: tuple[uuid.UUID, uuid.UUID],
+        link_ids: tuple[uuid.UUID, uuid.UUID],
         field: str,
         items: list[ReviewItem],
     ) -> set[uuid.UUID]:
-        """Return the works a claim's tags name, with both sides in."""
+        """Return the works a claim's tags name that both rows are in.
+
+        ``link_ids`` are the linked row's ID and the suit's. A tag with
+        no work, or a work one of them has no appearance in, is listed
+        in ``items`` and left out (decisions 9 and 11).
+        """
         found: set[uuid.UUID] = set()
         for tag in claim.tags:
             work_id = self._work_id(tag)
@@ -213,7 +252,10 @@ class LinkWriter:
                         IngestReviewReason.UNRESOLVED_NAME, field_name=field, value=tag
                     )
                 )
-            elif all((side, work_id) in self.context.appearing for side in sides):
+            elif all(
+                (row_id, work_id) in self.context.committed_appearances
+                for row_id in link_ids
+            ):
                 found.add(work_id)
             else:
                 items.append(
