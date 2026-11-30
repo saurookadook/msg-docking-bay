@@ -159,16 +159,27 @@ class TestTemplates:
     ) -> None:
         """Markup later on a page can make the parser read the whole
         page as text, as on five dump pages; the span alone parses."""
-        page = "{{Infobox/Mobile Weapon\n|type=Suit\n}}\nThe ''Epsy Gundam"
-        real_parse = mwparserfromhell.parse
-
-        def parse(text: str) -> Wikicode:
-            return Wikicode([Text(text)]) if text == page else real_parse(text)
-
-        mocker.patch("ingest.parsers.wikitext.mwparserfromhell.parse", parse)
+        opening = "{{Infobox/Mobile Weapon\n|type=Suit\n}}"
+        page = f"{opening}\nThe ''Epsy Gundam"
+        # The whole page reads as text; the span alone, and the
+        # template found in it, parse as they really do.
+        parse = mocker.patch(
+            "ingest.parsers.wikitext.mwparserfromhell.parse",
+            autospec=True,
+            side_effect=[
+                Wikicode([Text(page)]),
+                mwparserfromhell.parse(opening),
+                mwparserfromhell.parse(opening),
+            ],
+        )
 
         template = find_template(page, name="Infobox/Mobile Weapon")
 
+        assert [call.args[0] for call in parse.call_args_list] == [
+            page,
+            opening,
+            opening,
+        ]
         assert template is not None
         assert plain_text(template_fields(template)["type"]) == "Suit"
 

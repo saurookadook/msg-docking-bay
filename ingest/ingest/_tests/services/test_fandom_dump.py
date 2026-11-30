@@ -136,7 +136,9 @@ class TestOpenDump:
         timeless = SimpleNamespace(
             creationtime=None, filename=ENTRY_NAME, is_directory=False, uncompressed=0
         )
-        mocker.patch.object(py7zr.SevenZipFile, "list", return_value=[timeless])
+        mocker.patch.object(
+            py7zr.SevenZipFile, "list", autospec=True, return_value=[timeless]
+        )
 
         with (
             pytest.raises(FandomDumpError, match="records no time"),

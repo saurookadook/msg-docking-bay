@@ -579,7 +579,10 @@ class TestFailingPages:
         self, test_db_session: Session, load: Load, mocker: MockerFixture
     ) -> None:
         mocker.patch.object(
-            WorkFacade, "create_or_update_short_name", side_effect=RuntimeError
+            WorkFacade,
+            "create_or_update_short_name",
+            autospec=True,
+            side_effect=RuntimeError,
         )
 
         stats, _ = load(saved_pages_xml())
