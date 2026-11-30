@@ -143,3 +143,43 @@ class TestMobileSuitOrganizationFacadeDeleteUnknownWork:
         left = test_db_session.scalars(select(MobileSuitOrganizationDB.id)).all()
         assert deleted == 1
         assert sorted(left) == sorted([specific.id, manufacturer.id])
+
+
+class TestMobileSuitOrganizationFacadeCreateOrUpdateUnknownWork:
+    def test_writes_nothing_when_the_role_has_a_known_work(
+        self, test_db_session: Session
+    ) -> None:
+        """Another role's known work does not count."""
+        federation = OrganizationDBFactory()
+        rx_78_2_gundam = MobileSuitDBFactory()
+        source = SourceDBFactory()
+        gundam = WorkDBFactory()
+        test_db_session.flush()
+        OrganizationAppearanceDBFactory(
+            organization_id=federation.id, source_id=source.id, work_id=gundam.id
+        )
+        MobileSuitAppearanceDBFactory(
+            mobile_suit_id=rx_78_2_gundam.id, source_id=source.id, work_id=gundam.id
+        )
+        test_db_session.flush()
+        link = {
+            "mobile_suit_id": rx_78_2_gundam.id,
+            "organization_id": federation.id,
+            "source_id": source.id,
+        }
+        MobileSuitOrganizationDBFactory(
+            role=MobileSuitOrganizationRole.OPERATOR, work_id=gundam.id, **link
+        )
+        test_db_session.flush()
+        facade = MobileSuitOrganizationFacade(db_session=test_db_session)
+
+        operator = facade.create_or_update_unknown_work(
+            payload={**link, "role": MobileSuitOrganizationRole.OPERATOR}
+        )
+        manufacturer = facade.create_or_update_unknown_work(
+            payload={**link, "role": MobileSuitOrganizationRole.MANUFACTURER}
+        )
+
+        assert operator is None
+        assert manufacturer is not None
+        assert manufacturer.work_id is None

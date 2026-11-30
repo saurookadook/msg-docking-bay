@@ -121,3 +121,63 @@ class TestMobileSuitPilotFacadeDeleteUnknownWork:
         )
 
         assert deleted == 0
+
+
+class TestMobileSuitPilotFacadeCreateOrUpdateUnknownWork:
+    def test_writes_the_row_when_no_work_is_known(
+        self, test_db_session: Session
+    ) -> None:
+        amuro = CharacterDBFactory()
+        rx_78_2_gundam = MobileSuitDBFactory()
+        source = SourceDBFactory()
+        test_db_session.flush()
+
+        written = MobileSuitPilotFacade(
+            db_session=test_db_session
+        ).create_or_update_unknown_work(
+            payload={
+                "character_id": amuro.id,
+                "mobile_suit_id": rx_78_2_gundam.id,
+                "source_id": source.id,
+            }
+        )
+
+        assert written is not None
+        assert written.work_id is None
+
+    def test_writes_nothing_when_a_work_is_known(
+        self, test_db_session: Session
+    ) -> None:
+        amuro = CharacterDBFactory()
+        rx_78_2_gundam = MobileSuitDBFactory()
+        source = SourceDBFactory()
+        gundam = WorkDBFactory()
+        test_db_session.flush()
+        CharacterAppearanceDBFactory(
+            character_id=amuro.id, source_id=source.id, work_id=gundam.id
+        )
+        MobileSuitAppearanceDBFactory(
+            mobile_suit_id=rx_78_2_gundam.id, source_id=source.id, work_id=gundam.id
+        )
+        test_db_session.flush()
+        specific = MobileSuitPilotDBFactory(
+            character_id=amuro.id,
+            mobile_suit_id=rx_78_2_gundam.id,
+            source_id=source.id,
+            work_id=gundam.id,
+        )
+        test_db_session.flush()
+
+        written = MobileSuitPilotFacade(
+            db_session=test_db_session
+        ).create_or_update_unknown_work(
+            payload={
+                "character_id": amuro.id,
+                "mobile_suit_id": rx_78_2_gundam.id,
+                "source_id": source.id,
+            }
+        )
+
+        left = test_db_session.scalars(select(MobileSuitPilotDB.id)).all()
+        assert written is None
+        assert left == [specific.id]

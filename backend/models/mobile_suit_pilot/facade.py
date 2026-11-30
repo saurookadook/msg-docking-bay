@@ -9,7 +9,7 @@ import uuid
 from collections.abc import Mapping
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, exists, select
 from sqlalchemy.orm import joinedload
 
 from models.base.facade import BaseFacade
@@ -111,6 +111,28 @@ class MobileSuitPilotFacade(BaseFacade):
             conflict_columns=["character_id", "mobile_suit_id", "work_id"],
         )
         return MobileSuitPilotEntity.model_validate(pilot)
+
+    def create_or_update_unknown_work(
+        self, *, payload: Mapping[str, Any]
+    ) -> MobileSuitPilotEntity | None:
+        """Upsert a pair's "work unknown" link, unless a work is known.
+
+        A pair is either work-unknown or work-specific, never both, so
+        when it already has a work-specific link this writes nothing
+        and returns ``None``. The payload holds no ``work_id``.
+        """
+        known = self.db_session.scalar(
+            select(
+                exists().where(
+                    MobileSuitPilotDB.character_id == payload["character_id"],
+                    MobileSuitPilotDB.mobile_suit_id == payload["mobile_suit_id"],
+                    MobileSuitPilotDB.work_id.is_not(None),
+                )
+            )
+        )
+        if known:
+            return None
+        return self.create_or_update(payload={**payload, "work_id": None})
 
     def delete_unknown_work(
         self, *, character_id: uuid.UUID, mobile_suit_id: uuid.UUID
