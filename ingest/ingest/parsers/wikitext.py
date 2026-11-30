@@ -16,7 +16,6 @@ from mwparserfromhell.nodes import (
     Comment,
     ExternalLink,
     HTMLEntity,
-    Node,
     Tag,
     Template,
     Text,
@@ -26,6 +25,7 @@ from mwparserfromhell.nodes import (
 from ingest.value_object import ValueObject
 
 if TYPE_CHECKING:
+    from mwparserfromhell.nodes import Node
     from mwparserfromhell.wikicode import Wikicode
 
 _INVISIBLE: Final = re.compile(r"[\u200b-\u200f\u2060\ufeff]")
