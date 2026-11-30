@@ -360,24 +360,28 @@ def parse_date(value: str) -> date | None:
 
 
 def total_thrust(value: str) -> float | None:
-    """Sum the ``N x thrust`` entries, unless the page states a total.
+    """Sum the ``N x thrust`` entries; the page's own total is not read.
 
     ``2 x 24000, 4 x 1870`` is 55480 (the wiki writes a multiplication
-    sign or a letter x). A total the page gives
-    (``Total=54000``, ``580000~Total``) wins over the sum. One entry
+    sign or a letter x). An entry the page marks as its total
+    (``Total=54000``, ``111200~total thrust``) is left out of the sum:
+    the system computes the total itself (SOUP-13), and the page's
+    copy stays in ``raw_infobox``. A value that is only a total, with
+    nothing itemised (``580000~Total``), is that one number. One entry
     that is not a number (a range, say) makes the total unknown.
     """
-    total = 0.0
+    itemised: list[float] = []
+    stated: list[float] = []
     for entry in entries(value):
-        stated = _TOTAL_PREFIX.sub("", entry.name)
-        number = parse_number(stated)
-        if number is None:
+        name = _TOTAL_PREFIX.sub("", entry.name)
+        number = parse_number(name)
+        if number is None or entry.quantity_max != entry.quantity_min:
             return None
-        if stated != entry.name or (entry.note and "total" in entry.note.lower()):
-            return number
-        total += number * (entry.quantity_min or 1)
-        if entry.quantity_max != entry.quantity_min:
-            return None
+        if name != entry.name or (entry.note and "total" in entry.note.lower()):
+            stated.append(number)
+        else:
+            itemised.append(number * (entry.quantity_min or 1))
+    total = sum(itemised) if itemised else sum(stated)
     return total or None
 
 

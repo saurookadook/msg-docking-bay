@@ -310,6 +310,9 @@ class TestValues:
             ("933500, 2 x 468000, 4 x 87000", 2217500.0),
             ("2 x 14000, 2 x 13000, Total=54000", 54000.0),
             ("2 x 33400, 2 x 22200, 111200~total thrust", 111200.0),
+            # The page's total is not read when it disagrees, either.
+            ("2 x 1000, Total=9999", 2000.0),
+            ("Total=54000", 54000.0),
             ("580000~Total", 580000.0),
             ("142600~Unmeasurable in Destroy Mode", 142600.0),
             ("4 x 25000-30000", None),
