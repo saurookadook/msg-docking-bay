@@ -1,5 +1,6 @@
 """Load the saved pages (SOUP-14) into the test database."""
 
+from collections import Counter
 from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
@@ -269,7 +270,7 @@ class TestLoadsTheSavedPages:
             IngestReviewReason.UNRESOLVED_NAME,
             "MS-06C Zaku II Early Production Type",
         ) in items
-        assert report.review_items == {IngestReviewReason.UNRESOLVED_NAME: len(items)}
+        assert report.review_items == Counter(reason for _, _, reason, _ in items)
 
     def test_reports_the_runs_counts(self, loaded: tuple[RunStats, LoadReport]) -> None:
         stats, report = loaded

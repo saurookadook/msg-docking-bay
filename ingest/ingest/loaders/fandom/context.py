@@ -97,6 +97,10 @@ class LoadContext:
         self.organization_ids: dict[int, uuid.UUID] = {}
         self.designer_ids: dict[str, uuid.UUID] = {}
         """Each written designer, by ``designer_key``."""
+        self.appearing: set[tuple[uuid.UUID, uuid.UUID]] = set()
+        """Each committed appearance this load, as (row ID, work ID):
+        a suit's, a character's or an organization's. A link in a work
+        needs both of its sides here (decision 11)."""
         self.page_kinds: dict[int, PageKind] = {
             **{work.page.page_id: PageKind.WORK for work in scanned.works},
             **{unit.page.page_id: PageKind.UNIT for unit in scanned.units},

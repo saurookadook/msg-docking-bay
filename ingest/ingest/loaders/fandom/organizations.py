@@ -61,7 +61,8 @@ def write_organizations(
             context.stats.rows_written += 1
             context.organization_ids[page.page_id] = row.id
             source_id = context.source_ids[page.page_id]
-            for work_id in context.appearance_work_ids(infobox.appearances, page_items):
+            work_ids = context.appearance_work_ids(infobox.appearances, page_items)
+            for work_id in work_ids:
                 facade.create_or_update_appearance(
                     payload={
                         "organization_id": row.id,
@@ -77,6 +78,7 @@ def write_organizations(
                 context.stats.rows_written += 1
             context.replace_items(page, page_items)
             context.session.commit()
+            context.appearing.update((row.id, work_id) for work_id in work_ids)
         except Exception as exc:  # noqa: BLE001 - a batch boundary (PY-23)
             context.fail(page, exc)
             # A new row was rolled back with its page; an existing one

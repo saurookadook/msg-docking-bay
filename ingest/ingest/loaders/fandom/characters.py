@@ -47,7 +47,8 @@ def write_characters(
             )
             context.stats.rows_written += 1
             source_id = context.source_ids[page.page_id]
-            for work_id in context.appearance_work_ids(infobox.appearances, items):
+            work_ids = context.appearance_work_ids(infobox.appearances, items)
+            for work_id in work_ids:
                 facade.create_or_update_appearance(
                     payload={
                         "character_id": row.id,
@@ -67,3 +68,4 @@ def write_characters(
             context.fail(page, exc)
             continue
         context.character_ids[page.page_id] = row.id
+        context.appearing.update((row.id, work_id) for work_id in work_ids)

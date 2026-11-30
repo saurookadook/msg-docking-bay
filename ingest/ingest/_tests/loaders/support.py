@@ -8,7 +8,7 @@ from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, inspect, select
 
 from constants.catalog import IngestReviewReason, MobileSuitRelationType
 from ingest._tests.dumps import page_xml, saved_pages_xml
@@ -23,6 +23,9 @@ from models.ingest_review_item.db import IngestReviewItemDB
 from models.mechanical_designer.db import MechanicalDesignerDB
 from models.mobile_suit.db import MobileSuitDB
 from models.mobile_suit_appearance.db import MobileSuitAppearanceDB
+from models.mobile_suit_designer.db import MobileSuitDesignerDB
+from models.mobile_suit_organization.db import MobileSuitOrganizationDB
+from models.mobile_suit_pilot.db import MobileSuitPilotDB
 from models.mobile_suit_relation.db import MobileSuitRelationDB
 from models.mobile_suit_slug_redirect.db import MobileSuitSlugRedirectDB
 from models.organization.db import OrganizationDB
@@ -153,7 +156,7 @@ def relations(session: Session) -> set[tuple[str, MobileSuitRelationType, str]]:
     }
 
 
-def snapshot(session: Session) -> dict[str, int | datetime | None]:
+def snapshot(session: Session) -> dict[str, object]:
     """Every count, and when each timestamped table last changed."""
     fresh(session)
     counted = (
@@ -178,7 +181,7 @@ def snapshot(session: Session) -> dict[str, int | datetime | None]:
         WorkShortNameDB,
         WorkSlugRedirectDB,
     )
-    state: dict[str, int | datetime | None] = {
+    state: dict[str, object] = {
         model.__tablename__: count(session, model) for model in counted
     }
     for model in (
@@ -194,5 +197,12 @@ def snapshot(session: Session) -> dict[str, int | datetime | None]:
     ):
         state[f"{model.__tablename__}.updated_at"] = session.scalar(
             select(func.max(model.updated_at))
+        )
+    # Links have no updated_at, and the test's now() never moves: a
+    # link deleted and written again shows only as a new ID.
+    for link in (MobileSuitDesignerDB, MobileSuitOrganizationDB, MobileSuitPilotDB):
+        keys = select(*inspect(link).primary_key)
+        state[f"{link.__tablename__}.keys"] = frozenset(
+            tuple(row) for row in session.execute(keys)
         )
     return state

@@ -11,13 +11,16 @@ for it to name. A page that fails is rolled back alone and listed for
 review, and the load goes on (decision 16).
 
 Loads only upsert (decision 17): no row is ever deleted, so a page
-gone from the dump keeps its rows, and is only counted.
+gone from the dump keeps its rows, and is only counted. The one
+exception is a pilot or organization link's "work unknown" row, which
+goes once its work is known (fandom-people-seed.md decision 10).
 
 One module per aggregate: ``context`` holds what every step shares,
 ``shared`` writes sources and continuities, ``parts`` the parts and
 their listings, ``designers`` the designers, ``works`` the works,
 ``organizations`` and ``characters`` the people, ``suits`` the suits,
-and ``load`` runs them in order.
+``links`` a suit's pilots, organizations and designers, and ``load``
+runs them in order.
 """
 
 from ingest.loaders.fandom.context import LoadReport
