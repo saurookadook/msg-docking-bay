@@ -419,19 +419,19 @@ class TestLoadsTheSavedPages:
 
 class TestReloads:
     def test_changes_nothing_when_nothing_changed(
-        self, test_db_session: Session, load: Load
+        self, test_db_session: Session, load: Load, saved_xml: str
     ) -> None:
-        load(saved_pages_xml())
+        load(saved_xml)
         before = snapshot(test_db_session)
 
-        load(saved_pages_xml())
+        load(saved_xml)
 
         assert snapshot(test_db_session) == before
 
     def test_renames_a_suit_in_place_and_redirects_its_old_slug(
-        self, test_db_session: Session, load: Load
+        self, test_db_session: Session, load: Load, saved_xml: str
     ) -> None:
-        load(saved_pages_xml())
+        load(saved_xml)
         before = suit(test_db_session, "rx-78-2-gundam").id
 
         load(renamed(old="RX-78-2 Gundam", new="RX-78-2 First Gundam"))
@@ -442,10 +442,10 @@ class TestReloads:
         assert redirect.mobile_suit_id == before
 
     def test_lists_an_old_slug_a_redirect_claims_for_another_page(
-        self, test_db_session: Session, load: Load
+        self, test_db_session: Session, load: Load, saved_xml: str
     ) -> None:
         """Neither the renamed suit nor the redirect target gets it."""
-        load(saved_pages_xml())
+        load(saved_xml)
         xml = with_pages(
             redirect_page(90020, title="RX-78-2 Gundam", target="MS-06F Zaku II"),
             xml=renamed(old="RX-78-2 Gundam", new="RX-78-2 First Gundam"),
@@ -462,13 +462,13 @@ class TestReloads:
         ) in review_items(test_db_session)
 
     def test_keeps_a_stale_redirect_when_a_title_comes_back(
-        self, test_db_session: Session, load: Load
+        self, test_db_session: Session, load: Load, saved_xml: str
     ) -> None:
         """D2 as amended: the current slug wins over the stale one."""
-        load(saved_pages_xml())
+        load(saved_xml)
         load(renamed(old="RX-78-2 Gundam", new="RX-78-2 First Gundam"))
 
-        load(saved_pages_xml())
+        load(saved_xml)
 
         served = MobileSuitFacade(db_session=fresh(test_db_session)).get_one_by_slug(
             "rx-78-2-gundam"
@@ -482,9 +482,9 @@ class TestReloads:
         )
 
     def test_keeps_and_counts_the_rows_of_a_page_gone_from_the_dump(
-        self, test_db_session: Session, load: Load
+        self, test_db_session: Session, load: Load, saved_xml: str
     ) -> None:
-        load(saved_pages_xml())
+        load(saved_xml)
 
         _, report = load(without_page("MS-09 Dom"))
 
@@ -492,12 +492,12 @@ class TestReloads:
         assert suit(test_db_session, "ms-09-dom").fandom_page_id == 2728
 
     def test_suffixes_a_slug_another_row_holds(
-        self, test_db_session: Session, load: Load
+        self, test_db_session: Session, load: Load, saved_xml: str
     ) -> None:
         other = MobileSuitDBFactory(slug="ms-06f-zaku-ii", name="Zaku II")
         test_db_session.flush()
 
-        load(saved_pages_xml())
+        load(saved_xml)
 
         assert suit(test_db_session, "ms-06f-zaku-ii-7305").fandom_page_id == 7305
         assert suit(test_db_session, "ms-06f-zaku-ii").id == other.id
@@ -523,9 +523,10 @@ class TestFailingPages:
         test_db_session: Session,
         load: Load,
         failing_gundam_appearances: None,
+        saved_xml: str,
     ) -> None:
         """The page goes whole: no suit row is left without sheets."""
-        stats, report = load(saved_pages_xml())
+        stats, report = load(saved_xml)
 
         slugs = set(fresh(test_db_session).scalars(select(MobileSuitDB.slug)))
         sheets = test_db_session.scalars(select(SpecSheetDB.mobile_suit_id)).all()
@@ -543,11 +544,12 @@ class TestFailingPages:
         load: Load,
         mocker: MockerFixture,
         failing_gundam_appearances: None,
+        saved_xml: str,
     ) -> None:
-        load(saved_pages_xml())
+        load(saved_xml)
         mocker.stopall()
 
-        stats, _ = load(saved_pages_xml())
+        stats, _ = load(saved_xml)
 
         reasons = {
             reason
@@ -558,7 +560,11 @@ class TestFailingPages:
         assert reasons == {IngestReviewReason.UNRESOLVED_NAME}
 
     def test_keeps_a_pages_rows_when_only_its_lineage_fails(
-        self, test_db_session: Session, load: Load, mocker: MockerFixture
+        self,
+        test_db_session: Session,
+        load: Load,
+        mocker: MockerFixture,
+        saved_xml: str,
     ) -> None:
         """Lineage needs every suit written, so it commits after."""
         real = MobileSuitFacade.create_or_update_relation
@@ -570,7 +576,7 @@ class TestFailingPages:
 
         mocker.patch.object(MobileSuitFacade, "create_or_update_relation", relation)
 
-        stats, _ = load(saved_pages_xml())
+        stats, _ = load(saved_xml)
 
         rick_dom = suit(test_db_session, "ms-09r-rick-dom")
         sheets = test_db_session.scalars(select(SpecSheetDB.mobile_suit_id)).all()
@@ -584,7 +590,11 @@ class TestFailingPages:
         )
 
     def test_leaves_out_a_suit_whose_row_fails(
-        self, test_db_session: Session, load: Load, mocker: MockerFixture
+        self,
+        test_db_session: Session,
+        load: Load,
+        mocker: MockerFixture,
+        saved_xml: str,
     ) -> None:
         real = MobileSuitFacade.create_or_update_by_page_id
 
@@ -595,7 +605,7 @@ class TestFailingPages:
 
         mocker.patch.object(MobileSuitFacade, "create_or_update_by_page_id", upsert)
 
-        stats, _ = load(saved_pages_xml())
+        stats, _ = load(saved_xml)
 
         assert "rx-78-2-gundam" not in set(
             fresh(test_db_session).scalars(select(MobileSuitDB.slug))
@@ -609,7 +619,11 @@ class TestFailingPages:
         ) in review_items(test_db_session)
 
     def test_lists_a_work_page_that_fails(
-        self, test_db_session: Session, load: Load, mocker: MockerFixture
+        self,
+        test_db_session: Session,
+        load: Load,
+        mocker: MockerFixture,
+        saved_xml: str,
     ) -> None:
         mocker.patch.object(
             WorkFacade,
@@ -618,7 +632,7 @@ class TestFailingPages:
             side_effect=RuntimeError,
         )
 
-        stats, _ = load(saved_pages_xml())
+        stats, _ = load(saved_xml)
 
         assert stats.error_count == 3
         assert count(test_db_session, WorkDB) == 0
@@ -627,7 +641,11 @@ class TestFailingPages:
         )
 
     def test_lists_a_part_it_cannot_write(
-        self, test_db_session: Session, load: Load, mocker: MockerFixture
+        self,
+        test_db_session: Session,
+        load: Load,
+        mocker: MockerFixture,
+        saved_xml: str,
     ) -> None:
         real = ArmamentFacade.create_or_update_by_page_id
 
@@ -638,7 +656,7 @@ class TestFailingPages:
 
         mocker.patch.object(ArmamentFacade, "create_or_update_by_page_id", upsert)
 
-        stats, _ = load(saved_pages_xml())
+        stats, _ = load(saved_xml)
 
         items = review_items(test_db_session)
         assert stats.error_count == 1

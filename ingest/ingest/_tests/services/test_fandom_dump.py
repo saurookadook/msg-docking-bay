@@ -6,7 +6,7 @@ import py7zr
 import pytest
 from pytest_mock import MockerFixture
 
-from ingest._tests.dumps import ENTRY_NAME, export, pack_dump, page_xml, saved_pages_xml
+from ingest._tests.dumps import ENTRY_NAME, export, pack_dump, page_xml
 from ingest.errors import FandomDumpError
 from ingest.services.fandom_dump import (
     MAIN_NAMESPACE,
@@ -24,8 +24,8 @@ def read_all(path: Path) -> list[DumpPage]:
 
 
 class TestOpenDump:
-    def test_reads_every_saved_page(self, tmp_path: Path) -> None:
-        dump_path = pack_dump(tmp_path, saved_pages_xml(), modified_at=MADE_AT)
+    def test_reads_every_saved_page(self, tmp_path: Path, saved_xml: str) -> None:
+        dump_path = pack_dump(tmp_path, saved_xml, modified_at=MADE_AT)
 
         pages = read_all(dump_path)
 
@@ -42,8 +42,10 @@ class TestOpenDump:
         )
         assert gundam.text.startswith("{{Infobox/Mobile Weapon\n|tabs=")
 
-    def test_reads_redirects_and_other_namespaces(self, tmp_path: Path) -> None:
-        dump_path = pack_dump(tmp_path, saved_pages_xml(), modified_at=MADE_AT)
+    def test_reads_redirects_and_other_namespaces(
+        self, tmp_path: Path, saved_xml: str
+    ) -> None:
+        dump_path = pack_dump(tmp_path, saved_xml, modified_at=MADE_AT)
 
         pages = {page.title: page for page in read_all(dump_path)}
 

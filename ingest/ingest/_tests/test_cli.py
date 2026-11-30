@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from _factories.ingest_run.db import IngestRunDBFactory
 from constants.catalog import IngestRunStatus, SourceKind
 from db.db_session_manager import DBSessionManager
-from ingest._tests.dumps import pack_dump, saved_pages_xml
+from ingest._tests.dumps import pack_dump
 from ingest.cli import main
 from ingest.runs import SessionFactory, bound_connection
 from ingest.schema import MIGRATE_HINT, expected_heads
@@ -114,8 +114,9 @@ class TestFandomSeed:
         test_db_session: Session,
         run_sessions: SessionFactory,
         capsys: pytest.CaptureFixture[str],
+        saved_xml: str,
     ) -> None:
-        dump = pack_dump(tmp_path, saved_pages_xml(), modified_at=DUMP_MADE_AT)
+        dump = pack_dump(tmp_path, saved_xml, modified_at=DUMP_MADE_AT)
 
         assert main(["fandom", "seed", str(dump)], session_factory=run_sessions) == 0
 

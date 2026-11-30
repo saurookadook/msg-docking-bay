@@ -8,8 +8,18 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from constants.catalog import IngestRunStatus
 from db.db_session_manager import DBSessionManager
+from ingest._tests.dumps import saved_pages_xml
 from ingest.runs import SessionFactory
 from models.ingest_run.db import IngestRunDB
+
+
+@pytest.fixture(scope="session")
+def saved_xml() -> str:
+    """Return the saved Gundam Wiki pages, read once (PYTEST-16).
+
+    Provenance and licence are in ``ingest._tests.dumps``.
+    """
+    return saved_pages_xml()
 
 
 @pytest.fixture

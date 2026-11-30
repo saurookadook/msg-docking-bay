@@ -29,8 +29,13 @@ ENTRY_NAME: Final = "gundam_pages_current.xml"
 """What Fandom names the one file inside its dump archive."""
 
 
+@cache
 def saved_pages_xml() -> str:
-    """Return the saved pages as one MediaWiki export document."""
+    """Return the saved pages as one MediaWiki export document.
+
+    Read once per test session: tests take it through the ``saved_xml``
+    fixture, and the page-building helpers here call it directly.
+    """
     with gzip.open(PAGES_XML, "rt", encoding="utf-8") as stream:
         return stream.read()
 
