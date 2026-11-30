@@ -61,23 +61,54 @@ def replace_pg_enum(
     """Rebuild an enum type with only ``values`` (ALEM-11).
 
     PostgreSQL cannot drop an enum value, so the type is renamed, made
-    again, and each ``(table, column)`` cast to it through text. Every
-    row must already hold one of ``values``; the cast fails otherwise.
+    again, and each ``(table, column)`` cast to it through text. A
+    column's default is typed with the old enum, so it is dropped first
+    and set again once the column has the new type. Every row, and
+    every default, must already hold one of ``values``; the cast fails
+    otherwise.
     """
+    defaults = {column: _column_default(*column) for column in columns}
     old_name = f"{name}_old"
     op.execute(
         sa.text(f"ALTER TYPE {_identifier(name)} RENAME TO {_identifier(old_name)}")
     )
     create_pg_enum(name, values)
     for table, column in columns:
+        alter_column = (
+            f"ALTER TABLE {_identifier(table)} ALTER COLUMN {_identifier(column)}"
+        )
+        default = defaults[table, column]
+        if default is not None:
+            op.execute(sa.text(f"{alter_column} DROP DEFAULT"))
         op.execute(
             sa.text(
-                f"ALTER TABLE {_identifier(table)} "
-                f"ALTER COLUMN {_identifier(column)} TYPE {_identifier(name)} "
+                f"{alter_column} TYPE {_identifier(name)} "
                 f"USING {_identifier(column)}::text::{_identifier(name)}"
             )
         )
+        if default is not None:
+            # NOTE: read before the rename, the default names the type
+            # by its own name, which is now the new type's.
+            op.execute(sa.text(f"{alter_column} SET DEFAULT {default}"))
     op.execute(sa.text(f"DROP TYPE {_identifier(old_name)}"))
+
+
+def _column_default(table: str, column: str) -> str | None:
+    """Return a column's default expression; ``None`` for none."""
+    default: str | None = (
+        op.get_bind()
+        .execute(
+            sa.text(
+                "SELECT pg_get_expr(d.adbin, d.adrelid) FROM pg_attrdef d"
+                " JOIN pg_attribute a"
+                " ON a.attrelid = d.adrelid AND a.attnum = d.adnum"
+                " WHERE d.adrelid = to_regclass(:table) AND a.attname = :column"
+            ),
+            {"table": table, "column": column},
+        )
+        .scalar_one_or_none()
+    )
+    return default
 
 
 def _identifier(name: str) -> str:
