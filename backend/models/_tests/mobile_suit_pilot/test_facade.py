@@ -1,11 +1,16 @@
 import uuid
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from _factories.character.db import CharacterDBFactory
+from _factories.character_appearance.db import CharacterAppearanceDBFactory
 from _factories.mobile_suit.db import MobileSuitDBFactory
+from _factories.mobile_suit_appearance.db import MobileSuitAppearanceDBFactory
 from _factories.mobile_suit_pilot.db import MobileSuitPilotDBFactory
 from _factories.source.db import SourceDBFactory
+from _factories.work.db import WorkDBFactory
+from models.mobile_suit_pilot.db import MobileSuitPilotDB
 from models.mobile_suit_pilot.facade import MobileSuitPilotFacade
 
 MISSING_ID = uuid.UUID("019a1984-0750-7142-aedd-7529c1f000ff")
@@ -68,3 +73,51 @@ class TestMobileSuitPilotFacadeCreateOrUpdate:
 
         assert rerun.id == first.id
         assert rerun.source_id == new_source.id
+
+
+class TestMobileSuitPilotFacadeDeleteUnknownWork:
+    def test_deletes_only_the_pairs_unknown_work_row(
+        self, test_db_session: Session
+    ) -> None:
+        amuro, sayla = CharacterDBFactory(), CharacterDBFactory()
+        rx_78_2_gundam = MobileSuitDBFactory()
+        source = SourceDBFactory()
+        gundam = WorkDBFactory()
+        test_db_session.flush()
+        CharacterAppearanceDBFactory(
+            character_id=amuro.id, source_id=source.id, work_id=gundam.id
+        )
+        MobileSuitAppearanceDBFactory(
+            mobile_suit_id=rx_78_2_gundam.id, source_id=source.id, work_id=gundam.id
+        )
+        test_db_session.flush()
+        pair = {"mobile_suit_id": rx_78_2_gundam.id, "source_id": source.id}
+        MobileSuitPilotDBFactory(character_id=amuro.id, **pair)
+        specific = MobileSuitPilotDBFactory(
+            character_id=amuro.id, work_id=gundam.id, **pair
+        )
+        other_pair = MobileSuitPilotDBFactory(character_id=sayla.id, **pair)
+        test_db_session.flush()
+
+        deleted = MobileSuitPilotFacade(db_session=test_db_session).delete_unknown_work(
+            character_id=amuro.id, mobile_suit_id=rx_78_2_gundam.id
+        )
+
+        left = test_db_session.scalars(
+            select(MobileSuitPilotDB.id).order_by(MobileSuitPilotDB.id)
+        ).all()
+        assert deleted == 1
+        assert sorted(left) == sorted([specific.id, other_pair.id])
+
+    def test_deletes_nothing_when_the_pair_has_no_unknown_work_row(
+        self, test_db_session: Session
+    ) -> None:
+        amuro = CharacterDBFactory()
+        rx_78_2_gundam = MobileSuitDBFactory()
+        test_db_session.flush()
+
+        deleted = MobileSuitPilotFacade(db_session=test_db_session).delete_unknown_work(
+            character_id=amuro.id, mobile_suit_id=rx_78_2_gundam.id
+        )
+
+        assert deleted == 0

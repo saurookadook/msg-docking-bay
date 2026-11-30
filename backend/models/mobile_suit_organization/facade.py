@@ -9,9 +9,10 @@ import uuid
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from sqlalchemy import ColumnElement, select
+from sqlalchemy import ColumnElement, delete, select
 from sqlalchemy.orm import joinedload
 
+from constants.catalog import MobileSuitOrganizationRole
 from models.base.facade import BaseFacade
 from models.mobile_suit.entity import OrganizationCreditEntity, OrganizationLinkEntity
 from models.mobile_suit_organization.db import MobileSuitOrganizationDB
@@ -116,3 +117,28 @@ class MobileSuitOrganizationFacade(BaseFacade):
             conflict_columns=["mobile_suit_id", "organization_id", "role", "work_id"],
         )
         return MobileSuitOrganizationEntity.model_validate(link)
+
+    def delete_unknown_work(
+        self,
+        *,
+        mobile_suit_id: uuid.UUID,
+        organization_id: uuid.UUID,
+        role: MobileSuitOrganizationRole,
+    ) -> int:
+        """Delete a link's "work unknown" row; return how many went.
+
+        As with pilots: a suit, organization and role are either
+        work-unknown or work-specific, never both, so a loader that
+        writes a specific link calls this in the same transaction.
+        """
+        deleted = self.db_session.scalars(
+            delete(MobileSuitOrganizationDB)
+            .where(
+                MobileSuitOrganizationDB.mobile_suit_id == mobile_suit_id,
+                MobileSuitOrganizationDB.organization_id == organization_id,
+                MobileSuitOrganizationDB.role == role,
+                MobileSuitOrganizationDB.work_id.is_(None),
+            )
+            .returning(MobileSuitOrganizationDB.id)
+        ).all()
+        return len(deleted)

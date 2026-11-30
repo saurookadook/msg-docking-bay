@@ -9,7 +9,7 @@ import uuid
 from collections.abc import Mapping
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import joinedload
 
 from models.base.facade import BaseFacade
@@ -111,3 +111,24 @@ class MobileSuitPilotFacade(BaseFacade):
             conflict_columns=["character_id", "mobile_suit_id", "work_id"],
         )
         return MobileSuitPilotEntity.model_validate(pilot)
+
+    def delete_unknown_work(
+        self, *, character_id: uuid.UUID, mobile_suit_id: uuid.UUID
+    ) -> int:
+        """Delete a pair's "work unknown" link; return how many went.
+
+        A pair is either work-unknown or work-specific, never both: the
+        read API's "work not recorded" group relies on it. The key
+        allows a null-work row beside specific ones, so a loader that
+        writes a specific link calls this in the same transaction.
+        """
+        deleted = self.db_session.scalars(
+            delete(MobileSuitPilotDB)
+            .where(
+                MobileSuitPilotDB.character_id == character_id,
+                MobileSuitPilotDB.mobile_suit_id == mobile_suit_id,
+                MobileSuitPilotDB.work_id.is_(None),
+            )
+            .returning(MobileSuitPilotDB.id)
+        ).all()
+        return len(deleted)
