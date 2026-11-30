@@ -454,7 +454,7 @@ class TestReloads:
 class TestFailingPages:
     @pytest.fixture
     def failing_gundam_appearances(self, mocker: MockerFixture) -> Iterator[None]:
-        """Fail the RX-78-2's second pass, after its sheets."""
+        """Fail the RX-78-2's page after its suit row and sheets."""
         real = MobileSuitFacade.create_or_update_appearance
 
         def appearance(self: MobileSuitFacade, *, payload: dict[str, Any]) -> object:
@@ -472,11 +472,12 @@ class TestFailingPages:
         load: Load,
         failing_gundam_appearances: None,
     ) -> None:
+        """The page goes whole: no suit row is left without sheets."""
         stats, report = load(saved_pages_xml())
 
-        gundam = suit(test_db_session, "rx-78-2-gundam")
+        slugs = set(fresh(test_db_session).scalars(select(MobileSuitDB.slug)))
         sheets = test_db_session.scalars(select(SpecSheetDB.mobile_suit_id)).all()
-        assert gundam.id not in sheets
+        assert slugs == UNIT_SLUGS - {"rx-78-2-gundam"}
         assert suit(test_db_session, "rx-78-02-gundam").id in sheets
         assert stats.error_count == 1
         assert report.review_items[IngestReviewReason.PAGE_FAILED] == 1
@@ -503,6 +504,32 @@ class TestFailingPages:
         }
         assert stats.error_count == 0
         assert reasons == {IngestReviewReason.UNRESOLVED_NAME}
+
+    def test_keeps_a_pages_rows_when_only_its_lineage_fails(
+        self, test_db_session: Session, load: Load, mocker: MockerFixture
+    ) -> None:
+        """Lineage needs every suit written, so it commits after."""
+        real = MobileSuitFacade.create_or_update_relation
+
+        def relation(self: MobileSuitFacade, *, payload: dict[str, Any]) -> object:
+            if payload["relation_type"] is MobileSuitRelationType.VARIANT_OF:
+                raise RuntimeError
+            return real(self, payload=payload)
+
+        mocker.patch.object(MobileSuitFacade, "create_or_update_relation", relation)
+
+        stats, _ = load(saved_pages_xml())
+
+        rick_dom = suit(test_db_session, "ms-09r-rick-dom")
+        sheets = test_db_session.scalars(select(SpecSheetDB.mobile_suit_id)).all()
+        assert rick_dom.id in sheets
+        assert stats.error_count == 1
+        assert not any(
+            row[0] == "ms-09r-rick-dom" for row in relations(test_db_session)
+        )
+        assert (6648, "page", IngestReviewReason.PAGE_FAILED, "RuntimeError") in (
+            review_items(test_db_session)
+        )
 
     def test_leaves_out_a_suit_whose_row_fails(
         self, test_db_session: Session, load: Load, mocker: MockerFixture

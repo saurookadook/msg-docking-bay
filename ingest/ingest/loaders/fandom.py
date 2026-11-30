@@ -3,9 +3,9 @@
 The order follows fandom-dump-seed.md decision 15. First the shared
 rows, each step committed: sources, continuities, parts, then the
 site-wide review items. Then each work page commits on its own, then
-each unit page twice: its suit row in a first pass, so lineage can
-name any suit, then its sheets, parts, appearances, relations and
-redirects. A page that fails is rolled back alone and listed for
+each unit page twice: first whole (its suit row, sheets, listings,
+appearances and redirects), then its lineage, once every suit exists
+for it to name. A page that fails is rolled back alone and listed for
 review, and the load goes on (decision 16).
 
 Loads only upsert (decision 17): no row is ever deleted, so a page
@@ -385,49 +385,59 @@ class _Loader:
         self.suit_ids = {
             key.fandom_page_id: key.id for key in keys if key.fandom_page_id
         }
-        written: list[UnitPage] = []
+        # Pass 1: each page whole (its suit row, sheets, listings,
+        # appearances and redirects) or not at all.
+        written: dict[int, tuple[UnitPage, list[ReviewItem]]] = {}
         for unit in self.scanned.units:
-            page, infobox = unit.page, unit.infobox
+            page = unit.page
             slug = plan.slugs.get(page.page_id)
             if slug is None:
                 self._skip_unmapped(page)
                 continue
+            before = self.suit_ids.get(page.page_id)
+            items: list[ReviewItem] = []
             try:
-                row = self.suits.create_or_update_by_page_id(
-                    payload={
-                        "continuity_id": self._continuity(infobox.era),
-                        "fandom_page_id": page.page_id,
-                        "model_number": infobox.model_number,
-                        "name": infobox.name,
-                        "name_ja": infobox.name_ja,
-                        "slug": slug,
-                        "unit_type": infobox.unit_type,
-                    }
-                )
+                self._write_suit_page(unit, slug, redirects, items)
                 self.session.commit()
             except Exception as exc:  # noqa: BLE001 - a batch boundary (PY-23)
                 self._fail(page, exc)
+                # A new row was rolled back with its page; an existing
+                # one keeps its ID, so lineage can still name it.
+                if before is None:
+                    self.suit_ids.pop(page.page_id, None)
                 continue
-            self.stats.rows_written += 1
-            self.suit_ids[page.page_id] = row.id
-            written.append(unit)
-        for unit in written:
-            items: list[ReviewItem] = []
+            written[page.page_id] = (unit, items)
+        # Pass 2: lineage, which can name any suit now that all are
+        # written, then the page's review items, found in both passes.
+        for unit, items in written.values():
             try:
-                self._write_suit_details(unit, redirects, items)
+                self._write_relations(unit, items)
                 self._replace_items(unit.page.page_id, unit.page.title, items)
                 self.session.commit()
             except Exception as exc:  # noqa: BLE001 - a batch boundary (PY-23)
                 self._fail(unit.page, exc)
 
-    def _write_suit_details(
+    def _write_suit_page(
         self,
         unit: UnitPage,
+        slug: str,
         redirects: Mapping[int, Sequence[str]],
         items: list[ReviewItem],
     ) -> None:
         page, infobox = unit.page, unit.infobox
-        suit_id = self.suit_ids[page.page_id]
+        row = self.suits.create_or_update_by_page_id(
+            payload={
+                "continuity_id": self._continuity(infobox.era),
+                "fandom_page_id": page.page_id,
+                "model_number": infobox.model_number,
+                "name": infobox.name,
+                "name_ja": infobox.name_ja,
+                "slug": slug,
+                "unit_type": infobox.unit_type,
+            }
+        )
+        self.stats.rows_written += 1
+        suit_id = self.suit_ids[page.page_id] = row.id
         source_id = self.source_ids[page.page_id]
         sheet_ids: list[uuid.UUID] = []
         for sheet in infobox.sheets:
@@ -447,7 +457,6 @@ class _Loader:
         # Parts belong to the base sheet: the infobox lists one set.
         self._write_listings(unit, sheet_ids[0], items)
         self._write_appearances(unit, suit_id, source_id, items)
-        self._write_relations(unit, suit_id, source_id, items)
         for old_slug in redirects.get(page.page_id, ()):
             self.suits.create_or_update_slug_redirect(
                 payload={"mobile_suit_id": suit_id, "old_slug": old_slug}
@@ -559,19 +568,15 @@ class _Loader:
             )
             self.stats.rows_written += 1
 
-    def _write_relations(
-        self,
-        unit: UnitPage,
-        suit_id: uuid.UUID,
-        source_id: uuid.UUID,
-        items: list[ReviewItem],
-    ) -> None:
+    def _write_relations(self, unit: UnitPage, items: list[ReviewItem]) -> None:
         """Write the page's own lineage edges (decision 8).
 
         A page that is not its tab set's first is an alternate version
         of the first; each archetype is a variant or a base design.
         """
         infobox = unit.infobox
+        suit_id = self.suit_ids[unit.page.page_id]
+        source_id = self.source_ids[unit.page.page_id]
         edges: dict[tuple[MobileSuitRelationType, uuid.UUID], None] = {}
         if infobox.tabs:
             main = self._suit_id(infobox.tabs[0])
