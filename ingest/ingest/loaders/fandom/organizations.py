@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from constants.catalog import IngestReviewReason
 from ingest.loaders.fandom.context import LoadContext, PageKind, ReviewItem, item
+from ingest.loaders.fandom.paged_rows import write_paged_row
 from models.organization.facade import OrganizationFacade
 
 if TYPE_CHECKING:
@@ -27,10 +28,7 @@ def write_organizations(
     *,
     slugs: KindSlugs,
 ) -> None:
-    """Write every faction page, parents first, each committed.
-
-    A page that fails is rolled back and listed (decision 14).
-    """
+    """Write every faction page, parents first, each committed."""
     facade = OrganizationFacade(db_session=context.session)
     context.organization_ids = slugs.row_ids()
     items: dict[int, list[ReviewItem]] = {
@@ -61,45 +59,26 @@ def write_organizations(
                 )
             )
             parent_id = None
-        try:
-            row = facade.create_or_update_by_page_id(
-                payload={
-                    "fandom_page_id": page.page_id,
-                    "fandom_page_title": page.title,
-                    "name": infobox.name,
-                    "parent_organization_id": parent_id,
-                    "slug": slug,
-                }
-            )
-            context.stats.rows_written += 1
-            context.organization_ids[page.page_id] = row.id
-            source_id = context.source_ids[page.page_id]
-            work_ids = context.appearance_work_ids(infobox.appearances, page_items)
-            for work_id in work_ids:
-                facade.create_or_update_appearance(
-                    payload={
-                        "organization_id": row.id,
-                        "source_id": source_id,
-                        "work_id": work_id,
-                    }
-                )
-                context.stats.rows_written += 1
-            for old_slug in slugs.redirects.get(page.page_id, ()):
-                facade.create_or_update_slug_redirect(
-                    payload={"old_slug": old_slug, "organization_id": row.id}
-                )
-                context.stats.rows_written += 1
-            context.replace_items(page, page_items)
-            context.session.commit()
-            context.committed_appearances.update(
-                (row.id, work_id) for work_id in work_ids
-            )
-        except Exception as exc:  # noqa: BLE001 - a batch boundary (PY-23)
-            context.fail(page, exc)
-            # A new row was rolled back with its page; an existing one
-            # keeps its ID, so its children can still name it.
-            if before is None:
-                context.organization_ids.pop(page.page_id, None)
+        row_id = write_paged_row(
+            context,
+            facade,
+            page,
+            payload={
+                "fandom_page_id": page.page_id,
+                "fandom_page_title": page.title,
+                "name": infobox.name,
+                "parent_organization_id": parent_id,
+                "slug": slug,
+            },
+            owner="organization_id",
+            appearances=infobox.appearances,
+            slugs=slugs,
+            items=page_items,
+        )
+        # NOTE: a failed page's stored row keeps the ID already held,
+        # so its children can still name it; a new one has none.
+        if row_id is not None:
+            context.organization_ids[page.page_id] = row_id
 
 
 def _parents(
