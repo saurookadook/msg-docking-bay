@@ -134,6 +134,37 @@ def redirect_page(page_id: int, *, title: str, target: str) -> str:
     )
 
 
+def load_gquuuuuux(load: Load) -> None:
+    """Load a GQ-era suit that debuts in the first of its two works."""
+    load(
+        with_pages(
+            unit_page(
+                90014,
+                title="GQX-1 Test Gundam",
+                fields="|era=Universal Century (GQ)\n|debut=MSG"
+                "\n|series=Mobile Suit Gundam, Mobile Suit Gundam I",
+            )
+        )
+    )
+
+
+def load_self_linked_nu(load: Load) -> None:
+    """Load a suit that links itself and names one work twice."""
+    load(
+        with_pages(
+            unit_page(
+                90015,
+                title=f"RX-93X Test {NU} Gundam",
+                fields=(
+                    f"|tabs=RX-93X Test {NU} Gundam;Main"
+                    f"\n|archetype=RX-93X Test {NU} Gundam"
+                    "\n|series=Mobile Suit Gundam, MSG"
+                ),
+            )
+        )
+    )
+
+
 def fresh(session: Session) -> Session:
     """Drop cached rows, so reads see what the loads wrote."""
     session.expire_all()
@@ -828,19 +859,8 @@ class TestEdgeCases:
             "ms-09y-test-dom": (5, None),
         }
 
-    def test_marks_the_debut_and_nests_an_era_under_its_parent(
-        self, test_db_session: Session, load: Load
-    ) -> None:
-        load(
-            with_pages(
-                unit_page(
-                    90014,
-                    title="GQX-1 Test Gundam",
-                    fields="|era=Universal Century (GQ)\n|debut=MSG"
-                    "\n|series=Mobile Suit Gundam, Mobile Suit Gundam I",
-                )
-            )
-        )
+    def test_marks_the_debut(self, test_db_session: Session, load: Load) -> None:
+        load_gquuuuuux(load)
 
         gquuuuuux = suit(test_db_session, "gqx-1-test-gundam")
         debuts = {
@@ -851,9 +871,16 @@ class TestEdgeCases:
                 .where(MobileSuitAppearanceDB.mobile_suit_id == gquuuuuux.id)
             )
         }
+        assert debuts == {"Mobile Suit Gundam": True, "Mobile Suit Gundam I": False}
+
+    def test_nests_an_era_under_its_parent(
+        self, test_db_session: Session, load: Load
+    ) -> None:
+        load_gquuuuuux(load)
+
+        gquuuuuux = suit(test_db_session, "gqx-1-test-gundam")
         era = test_db_session.get_one(ContinuityDB, gquuuuuux.continuity_id)
         parent = test_db_session.get_one(ContinuityDB, era.parent_continuity_id)
-        assert debuts == {"Mobile Suit Gundam": True, "Mobile Suit Gundam I": False}
         assert (era.slug, parent.slug) == ("universal-century-gq", "universal-century")
 
     def test_merges_eras_that_share_a_slug(
@@ -890,27 +917,19 @@ class TestEdgeCases:
         assert names == {"Universal Century (Thunderbolt)"}
         assert snapshot(test_db_session) == before
 
-    def test_skips_a_self_link_and_a_repeated_work(
-        self, test_db_session: Session, load: Load
-    ) -> None:
-        load(
-            with_pages(
-                unit_page(
-                    90015,
-                    title=f"RX-93X Test {NU} Gundam",
-                    fields=(
-                        f"|tabs=RX-93X Test {NU} Gundam;Main"
-                        f"\n|archetype=RX-93X Test {NU} Gundam"
-                        "\n|series=Mobile Suit Gundam, MSG"
-                    ),
-                )
-            )
-        )
+    def test_skips_a_self_link(self, test_db_session: Session, load: Load) -> None:
+        """The page names itself as its main tab and its archetype."""
+        load_self_linked_nu(load)
 
-        test_suit = suit(test_db_session, "rx-93x-test-nu-gundam")
         assert "rx-93x-test-nu-gundam" not in {
             row[0] for row in relations(test_db_session)
         }
+
+    def test_skips_a_repeated_work(self, test_db_session: Session, load: Load) -> None:
+        """``MSG`` redirects to ``Mobile Suit Gundam``, named first."""
+        load_self_linked_nu(load)
+
+        test_suit = suit(test_db_session, "rx-93x-test-nu-gundam")
         assert (
             test_db_session.scalar(
                 select(func.count()).where(

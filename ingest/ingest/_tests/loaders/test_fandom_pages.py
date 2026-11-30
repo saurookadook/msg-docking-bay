@@ -50,7 +50,16 @@ class TestScan:
         assert scanned.invalid[0].error.missing == ("type",)
         assert len(scanned.articles) == 6
 
-    def test_counts_every_page_and_keeps_the_newest_revision(self) -> None:
+    def test_counts_every_page(self) -> None:
+        scanned = scan(
+            [page(1, "Template:Series", namespace=10), page(2, "RX-78-2 Gundam", SUIT)]
+        )
+
+        assert scanned.pages_seen == 2
+
+    def test_keeps_the_newest_revision_of_any_page(self) -> None:
+        """A template page's revision counts too: the watermark is the
+        dump's, not only the loaded pages'."""
         scanned = scan(
             [
                 page(1, "Template:Series", namespace=10, revision_at=LATE),
@@ -58,7 +67,6 @@ class TestScan:
             ]
         )
 
-        assert scanned.pages_seen == 2
         assert scanned.newest_revision_at == LATE
         assert list(scanned.articles) == ["RX-78-2 Gundam"]
 
