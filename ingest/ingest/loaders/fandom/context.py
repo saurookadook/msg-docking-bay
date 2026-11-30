@@ -33,8 +33,17 @@ class PageKind(StrEnum):
 
     UNIT = "unit"
     WORK = "work"
-    CHARACTER = "character"
     ORGANIZATION = "organization"
+    CHARACTER = "character"
+
+
+GONE_LABELS: Final[Mapping[PageKind, str]] = {
+    PageKind.UNIT: "suits",
+    PageKind.WORK: "works",
+    PageKind.ORGANIZATION: "organizations",
+    PageKind.CHARACTER: "characters",
+}
+"""What each kind's rows are called in the gone counts, in order."""
 
 
 class ReviewItem(TypedDict):
@@ -52,15 +61,17 @@ class ReviewItem(TypedDict):
 class LoadReport:
     """What a load found, beyond the run's counts."""
 
-    gone_suits: int = 0
-    """Suits with a page ID that no unit page in this dump has."""
-    gone_works: int = 0
-    gone_characters: int = 0
-    gone_organizations: int = 0
+    gone: Counter[PageKind] = field(default_factory=Counter[PageKind])
+    """Each kind's rows with a page ID no page of the kind in this
+    dump has: kept, and counted."""
     review_items: Counter[IngestReviewReason] = field(
         default_factory=Counter[IngestReviewReason]
     )
     """The review items written, by reason."""
+
+    def gone_counts(self) -> dict[str, int]:
+        """Return the gone counts by label, in ``GONE_LABELS`` order."""
+        return {label: self.gone[kind] for kind, label in GONE_LABELS.items()}
 
 
 @dataclass(frozen=True)

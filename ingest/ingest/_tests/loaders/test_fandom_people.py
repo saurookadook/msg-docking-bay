@@ -19,7 +19,7 @@ from ingest._tests.loaders.support import (
     with_pages,
     without_page,
 )
-from ingest.loaders.fandom import LoadReport
+from ingest.loaders.fandom import LoadReport, PageKind
 from ingest.runs import RunStats
 from models.character.db import CharacterDB
 from models.character.facade import CharacterFacade
@@ -166,7 +166,7 @@ class TestLoadsThePeople:
     def test_reports_no_people_gone(self, loaded: tuple[RunStats, LoadReport]) -> None:
         _, report = loaded
 
-        assert (report.gone_characters, report.gone_organizations) == (0, 0)
+        assert not report.gone
 
 
 class TestPeopleReloads:
@@ -192,8 +192,8 @@ class TestPeopleReloads:
         xml = without_page("Zeonic")
         _, zeonic_gone = load(xml)
 
-        assert report.gone_characters == 1
-        assert zeonic_gone.gone_organizations == 1
+        assert report.gone == {PageKind.CHARACTER: 1}
+        assert zeonic_gone.gone == {PageKind.ORGANIZATION: 1}
         assert character(test_db_session, "reiji").fandom_page_id == 56126
         assert organization(test_db_session, "zeonic").fandom_page_id == 13138
 

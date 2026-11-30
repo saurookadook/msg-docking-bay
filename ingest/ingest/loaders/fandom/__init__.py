@@ -23,8 +23,8 @@ their listings, ``designers`` the designers, ``works`` the works,
 runs them in order.
 """
 
-from ingest.loaders.fandom.context import LoadReport
+from ingest.loaders.fandom.context import LoadReport, PageKind
 from ingest.loaders.fandom.load import load_dump
 from ingest.loaders.fandom.parts import NOTE_MAX_LENGTH
 
-__all__ = ["NOTE_MAX_LENGTH", "LoadReport", "load_dump"]
+__all__ = ["NOTE_MAX_LENGTH", "LoadReport", "PageKind", "load_dump"]

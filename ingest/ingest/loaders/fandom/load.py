@@ -10,6 +10,7 @@ from ingest.loaders.fandom.context import (
     LoadContext,
     LoadReport,
     Paged,
+    PageKind,
     item,
 )
 from ingest.loaders.fandom.designers import write_designers
@@ -25,7 +26,7 @@ from models.organization.facade import OrganizationFacade
 from models.work.facade import WorkFacade
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
     from datetime import datetime
 
     from sqlalchemy.orm import Session
@@ -80,10 +81,12 @@ def load_dump(
     SuitWriter(context, parts=parts).write_suits(slugs=suits)
     _count_gone(
         context,
-        work_keys=works.keys,
-        suit_keys=suits.keys,
-        organization_keys=organizations.keys,
-        character_keys=characters.keys,
+        {
+            PageKind.UNIT: (suits, scanned.units),
+            PageKind.WORK: (works, scanned.works),
+            PageKind.ORGANIZATION: (organizations, scanned.organizations),
+            PageKind.CHARACTER: (characters, scanned.characters),
+        },
     )
     return context.report
 
@@ -157,38 +160,22 @@ def _list_invalid_pages(context: LoadContext) -> None:
 
 def _count_gone(
     context: LoadContext,
-    *,
-    work_keys: Sequence[SlugKey],
-    suit_keys: Sequence[SlugKey],
-    organization_keys: Sequence[SlugKey],
-    character_keys: Sequence[SlugKey],
+    kinds: Mapping[PageKind, tuple[KindSlugs, Sequence[Paged]]],
 ) -> None:
-    """Count the rows whose pages the dump lacks; they are kept."""
-    report, scanned = context.report, context.scanned
-    report.gone_works = _gone(work_keys, {page.page.page_id for page in scanned.works})
-    report.gone_suits = _gone(suit_keys, {page.page.page_id for page in scanned.units})
-    report.gone_organizations = _gone(
-        organization_keys, {page.page.page_id for page in scanned.organizations}
-    )
-    report.gone_characters = _gone(
-        character_keys, {page.page.page_id for page in scanned.characters}
-    )
-    gone = (
-        report.gone_works,
-        report.gone_suits,
-        report.gone_organizations,
-        report.gone_characters,
-    )
-    if any(gone):
-        logger.info(
-            "Kept rows whose pages the dump lacks: works=%s suits=%s "
-            "organizations=%s characters=%s",
-            *gone,
+    """Count each kind's rows whose pages the dump lacks; all kept."""
+    report = context.report
+    for kind, (slugs, pages) in kinds.items():
+        loaded = {paged.page.page_id for paged in pages}
+        gone = sum(
+            1
+            for key in slugs.keys
+            if key.fandom_page_id and key.fandom_page_id not in loaded
         )
-
-
-def _gone(keys: Sequence[SlugKey], loaded: set[int]) -> int:
-    """Count the rows with a page ID no loaded page has."""
-    return sum(
-        1 for key in keys if key.fandom_page_id and key.fandom_page_id not in loaded
-    )
+        if gone:
+            report.gone[kind] = gone
+    if report.gone.total():
+        logger.info(
+            "Kept rows whose pages the dump lacks: suits='%s' works='%s' "
+            "organizations='%s' characters='%s'",
+            *report.gone_counts().values(),
+        )

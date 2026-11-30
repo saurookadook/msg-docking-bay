@@ -34,7 +34,7 @@ from ingest._tests.loaders.support import (
     with_pages,
     without_page,
 )
-from ingest.loaders.fandom import NOTE_MAX_LENGTH, LoadReport
+from ingest.loaders.fandom import NOTE_MAX_LENGTH, LoadReport, PageKind
 from ingest.runs import RunStats
 from models.armament.db import ArmamentDB
 from models.armament.facade import ArmamentFacade
@@ -278,7 +278,7 @@ class TestLoadsTheSavedPages:
         assert (stats.pages_seen, stats.error_count) == (39, 0)
         assert stats.rows_written > 0
         assert stats.watermark_at == NEWEST_SAVED_REVISION
-        assert (report.gone_suits, report.gone_works) == (0, 0)
+        assert not report.gone
 
 
 class TestReloads:
@@ -352,7 +352,7 @@ class TestReloads:
 
         _, report = load(without_page("MS-09 Dom"))
 
-        assert report.gone_suits == 1
+        assert report.gone == {PageKind.UNIT: 1}
         assert suit(test_db_session, "ms-09-dom").fandom_page_id == 2728
 
     def test_suffixes_a_slug_another_row_holds(
