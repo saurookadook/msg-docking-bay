@@ -216,15 +216,21 @@ Prefix moon with `export PATH="$HOME/.proto/shims:$HOME/.proto/bin:$PATH"`.
 
 ### Departures in the code
 
-- **Appearances are tracked per load.** `LoadContext.appearing` holds each appearance a page
-  committed in this load. A tag holds only when both sides are there. An appearance row left by
-  an earlier load, whose page no longer lists that series, does not count: the claim falls back
-  to work unknown and is listed as `missing_appearance`.
+- **Appearances are tracked per load.** `LoadContext.committed_appearances` holds each
+  appearance a page committed in this load. A tag holds only when both sides are there. An
+  appearance row left by an earlier load, whose page no longer lists that series, does not
+  count: the claim falls back to work unknown and is listed as `missing_appearance`.
 - **A tag resolves by short name, then by work title**, since the wiki now and then tags with a
   full series name (`[Mobile Suit Gundam: The Origin]`).
 - **A failed parent keeps its children's link when it already has a row**: the ID map starts
   from the table's slug keys, as for suits. A new parent that fails leaves its children with no
-  parent until the next load.
+  parent until the next load. A failed page also keeps its stored parent, which this dump's
+  parents never show, so before writing a parent the loader walks the stored lineage
+  (`OrganizationFacade.get_lineage_ids`) and lists a parent that would close a loop through
+  that row as `parent_cycle`.
+- **Every Mobile Weapon page is a unit's.** The scan keeps the IDs of out-of-scope (ships) and
+  invalid unit pages too, so a `mechdesigner` entry naming one is `unexpected_kind`, never a
+  designer.
 - **Designers keep no old slugs**, as parts keep none: a renamed designer page changes the slug
   in place. `name_ja` stays empty (decision 12).
 - **Piped links name their label.** `plain_text` turns `[[Page|Label]]` into its label, as it
@@ -265,3 +271,25 @@ Prefix moon with `export PATH="$HOME/.proto/shims:$HOME/.proto/bin:$PATH"`.
 
   `unexpected_kind` is mostly characters named as manufacturers (473, Build Fighters builders)
   and operators (165); `parent_cycle` has no item on this dump.
+
+### Review fixes (2026-11-30)
+
+The comprehensive review (`reviews/comprehensive-review-main-3d8e79e4`) kept 37 findings. 32
+were fixed in commits after the docs commit above, one concern each:
+
+- **Fixed:** the HIGH spec finding (out-of-scope unit pages taken for designers), ALEM-11
+  (`replace_pg_enum` now drops and restores a column's default), RDB-14 (the stored-lineage
+  parent check), the missing zero-row facade test, autospecced `fail_for`, the test names and
+  docstrings, and the smells: one kind-aware resolver (`LoadContext.page_of_kind`), BaseFacade
+  helpers for the unknown-work check and delete, one designer key and the parser's field
+  names, `KindSlugs`, gone counts as a `Counter[PageKind]`, one `write_paged_row` for
+  character and organization pages, one `_write_rows` for link rows, and shared test helpers.
+- **Declined:** PYD-5 (every value object in the parser is required-nullable; two fields alone
+  would break that), and GIT-3 (one commit subject is 73 characters; rewording it needs a
+  rebase, and the squash merge drops it).
+- **No change needed:** the three smells carried from PR 4's review (`EpisodeRange`,
+  `Quantity`, `_single_name`) were already fixed before PR 4 merged: `Episodes`,
+  `Part.quantity` and `_first_target`.
+- **Re-verified:** a third load over the same dump issued the same 72,642 upserts and 19 errors
+  and wrote the same review list, with no `updated_at` moved and no link written again, in
+  about 4.75 minutes (Compose build included).
