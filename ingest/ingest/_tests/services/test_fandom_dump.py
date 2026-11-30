@@ -33,7 +33,7 @@ class TestOpenDump:
 
         pages = read_all(dump_path)
 
-        assert len(pages) == 23
+        assert len(pages) == 39
         gundam = next(page for page in pages if page.title == "RX-78-2 Gundam")
         assert gundam == DumpPage(
             namespace=MAIN_NAMESPACE,

@@ -54,6 +54,7 @@ NU = "\N{GREEK SMALL LETTER NU}"
 type Load = Callable[[str], tuple[RunStats, LoadReport]]
 
 UNIT_SLUGS = {
+    "gat-x105b-fp-build-strike-gundam-full-package",
     "ms-06f-zaku-ii",
     "ms-06rd-4-zaku-high-mobility-test-type",
     "ms-09-dom",
@@ -416,7 +417,7 @@ class TestLoadsTheSavedPages:
     def test_lists_names_it_cannot_resolve(
         self, test_db_session: Session, loaded: tuple[RunStats, LoadReport]
     ) -> None:
-        """The saved pages hold three works; most series are unknown."""
+        """The saved pages hold four works; most series are unknown."""
         items = review_items(test_db_session)
         _, report = loaded
 
@@ -424,7 +425,7 @@ class TestLoadsTheSavedPages:
             2586,
             "series",
             IngestReviewReason.UNRESOLVED_NAME,
-            "Gundam Build Fighters",
+            "Mobile Fighter G Gundam",
         ) in items
         assert (
             7305,
@@ -437,7 +438,7 @@ class TestLoadsTheSavedPages:
     def test_reports_the_runs_counts(self, loaded: tuple[RunStats, LoadReport]) -> None:
         stats, report = loaded
 
-        assert (stats.pages_seen, stats.error_count) == (23, 0)
+        assert (stats.pages_seen, stats.error_count) == (39, 0)
         assert stats.rows_written > 0
         assert stats.watermark_at == NEWEST_SAVED_REVISION
         assert (report.gone_suits, report.gone_works) == (0, 0)
@@ -658,7 +659,7 @@ class TestFailingPages:
 
         stats, _ = load(saved_xml)
 
-        assert stats.error_count == 3
+        assert stats.error_count == 4
         assert count(test_db_session, WorkDB) == 0
         assert (10, "page", IngestReviewReason.PAGE_FAILED, "RuntimeError") in (
             review_items(test_db_session)

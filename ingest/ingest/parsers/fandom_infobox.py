@@ -1,7 +1,9 @@
 """Read Gundam Wiki infoboxes into catalog claims; pure (PY-33).
 
-Two templates matter: ``{{Infobox/Mobile Weapon}}`` on unit pages and
-``{{Infobox/Gundam/Series}}`` on work pages. The value grammar is in
+Four templates matter: ``{{Infobox/Mobile Weapon}}`` on unit pages,
+``{{Infobox/Gundam/Series}}`` on work pages, and
+``{{Infobox/Gundam/Character}}`` and ``{{Infobox/Gundam/Faction}}`` on
+character and organization pages. The value grammar is in
 ``wikitext``; this module knows which field means what, and in which
 unit (the wiki's Property pages, ``ingestion-spike.md``).
 
@@ -19,6 +21,7 @@ from constants.catalog import (
     ArmamentMount,
     EquipmentFit,
     MaterialUse,
+    MobileSuitOrganizationRole,
     MobileSuitRelationType,
     UnitType,
     WorkType,
@@ -41,6 +44,8 @@ if TYPE_CHECKING:
 
 MOBILE_WEAPON_TEMPLATE: Final = "Infobox/Mobile Weapon"
 SERIES_TEMPLATE: Final = "Infobox/Gundam/Series"
+CHARACTER_TEMPLATE: Final = "Infobox/Gundam/Character"
+FACTION_TEMPLATE: Final = "Infobox/Gundam/Faction"
 
 UNIT_TYPES: Final[Mapping[str, UnitType]] = {
     "Suit": UnitType.SUIT,
@@ -84,6 +89,15 @@ MATERIAL_FIELDS: Final[Mapping[str, MaterialUse]] = {
     "bodyframe": MaterialUse.FRAME,
 }
 POWERPLANT_FIELD: Final = "powerplant"
+
+PILOT_FIELD: Final = "pilot"
+DESIGNER_FIELD: Final = "mechdesigner"
+ORGANIZATION_FIELDS: Final[Mapping[str, MobileSuitOrganizationRole]] = {
+    "manufacturer": MobileSuitOrganizationRole.MANUFACTURER,
+    "operator": MobileSuitOrganizationRole.OPERATOR,
+    "developer": MobileSuitOrganizationRole.DEVELOPER,
+}
+"""The unit fields that name organizations, each in its role."""
 
 KNOT_KMH: Final = 1.852
 
@@ -177,6 +191,16 @@ class Parts(ValueObject, frozen=True):
     powerplants: tuple[Part, ...] = ()
 
 
+class Claim(ValueObject, frozen=True):
+    """A link field's entry: the page it names, and in which works."""
+
+    name: str
+    """The page the entry points at, as written."""
+    tags: tuple[str, ...] = ()
+    """The works it holds in, as series short names; none when the
+    page does not say."""
+
+
 class SheetClaim(ValueObject, frozen=True):
     """One spec sheet: the base one, or a named configuration."""
 
@@ -193,18 +217,43 @@ class MobileWeaponInfobox(ValueObject, frozen=True):
     archetypes: tuple[Archetype, ...]
     appearances: tuple[Appearance, ...]
     debut: str | None
+    designers: tuple[str, ...]
+    """The pages ``mechdesigner`` names; their tags are dropped, since
+    a design credit has no work."""
     era: str | None
     """The timeline's name; ``None`` when the page names none."""
     model_number: str | None
     name: str
     name_ja: str | None
+    organizations: tuple[tuple[MobileSuitOrganizationRole, Claim], ...]
     parts: Parts
+    pilots: tuple[Claim, ...]
     sheets: tuple[SheetClaim, ...]
     """The base sheet first, then named ones in the order written."""
     tabs: tuple[str, ...]
     """The versions' page titles; the first is the main version."""
     unit_type: UnitType | None
     """``None`` for a type the catalog leaves out (a Ship, say)."""
+
+
+class CharacterInfobox(ValueObject, frozen=True):
+    """What a character page's infobox claims."""
+
+    appearances: tuple[Appearance, ...]
+    """The works they appear in; the episodes are not stored."""
+    name: str
+    """``english``, else the page title, qualifier and all."""
+    name_ja: str | None
+
+
+class FactionInfobox(ValueObject, frozen=True):
+    """What an organization page's infobox claims."""
+
+    appearances: tuple[Appearance, ...]
+    name: str
+    """``english``, else the page title, qualifier and all."""
+    parent: str | None
+    """The page of the organization it belongs to, if any."""
 
 
 class SeriesInfobox(ValueObject, frozen=True):
@@ -238,11 +287,20 @@ def parse_mobile_weapon(*, title: str, text: str) -> MobileWeaponInfobox | None:
         archetypes=tuple(_archetypes(fields.get("archetype", ""))),
         appearances=tuple(_appearances(fields.get("series", ""))),
         debut=_first_target(fields.get("debut", "")),
+        designers=tuple(
+            dict.fromkeys(claim.name for claim in _claims(fields, DESIGNER_FIELD))
+        ),
         era=era_name(literal(fields.get("era", ""))),
         model_number=model_number,
         name=name,
         name_ja=_name_ja(fields.get("kanji", "")),
+        organizations=tuple(
+            (role, claim)
+            for field_name, role in ORGANIZATION_FIELDS.items()
+            for claim in _claims(fields, field_name)
+        ),
         parts=_parts(fields),
+        pilots=tuple(_claims(fields, PILOT_FIELD)),
         sheets=tuple(_sheets(fields, codes)),
         tabs=tuple(_tabs(fields.get("tabs", ""))),
         unit_type=UNIT_TYPES.get(raw_type),
@@ -271,6 +329,36 @@ def parse_series(*, title: str, text: str) -> SeriesInfobox | None:
         title=_squeezed(fields, "english") or title,
         title_ja=_squeezed(fields, "kanji"),
         work_type=WORK_TYPES.get(fields.get("media", ""), WorkType.OTHER),
+    )
+
+
+def parse_character(*, title: str, text: str) -> CharacterInfobox | None:
+    """Read a character page's infobox; ``None`` when it has none.
+
+    Every such page is a character, an unnamed one or a version page
+    (``Amuro Ray (Origin)``) too.
+    """
+    template = find_template(text, name=CHARACTER_TEMPLATE)
+    if template is None:
+        return None
+    fields = _plain_fields(template)
+    return CharacterInfobox(
+        appearances=tuple(_appearances(fields.get("series", ""))),
+        name=_english_name(fields, title=title),
+        name_ja=_name_ja(fields.get("kanji", "")),
+    )
+
+
+def parse_faction(*, title: str, text: str) -> FactionInfobox | None:
+    """Read a faction page's infobox; ``None`` when it has none."""
+    template = find_template(text, name=FACTION_TEMPLATE)
+    if template is None:
+        return None
+    fields = _plain_fields(template)
+    return FactionInfobox(
+        appearances=tuple(_appearances(fields.get("series", ""))),
+        name=_english_name(fields, title=title),
+        parent=_first_target(fields.get("parent", "")),
     )
 
 
@@ -455,6 +543,31 @@ def _episode(value: str) -> int | None:
     text = value.strip()
     # isdecimal, not isdigit: isdigit accepts "²", which int() refuses.
     return int(text) if text.isdecimal() and int(text) > 0 else None
+
+
+def _claims(fields: Mapping[str, str], name: str) -> list[Claim]:
+    """Return a link field's entries, each page once, tags merged.
+
+    A page named twice (``Amuro Ray [MSG], Amuro Ray [MSG II SoS]``)
+    is one claim holding both tags; once untagged, it still holds the
+    others, since an untagged entry says nothing about works.
+    """
+    tags: dict[str, dict[str, None]] = {}
+    for entry in entries(fields.get(name, "")):
+        if not entry.name:
+            continue
+        target = normalize_name(entry.target)
+        tags.setdefault(target, {}).update(dict.fromkeys(entry.tags))
+    return [Claim(name=target, tags=tuple(found)) for target, found in tags.items()]
+
+
+def _english_name(fields: Mapping[str, str], *, title: str) -> str:
+    """Return ``english``, or else the page's own title."""
+    return literal(_squeezed(fields, "english") or "") or title
+
+
+def _plain_fields(template: Wikicode) -> dict[str, str]:
+    return {name: plain_text(code) for name, code in template_fields(template).items()}
 
 
 def _tabs(value: str) -> list[str]:

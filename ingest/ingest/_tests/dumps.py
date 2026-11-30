@@ -1,9 +1,11 @@
 """Build Gundam Wiki dump files for tests, from saved real pages.
 
-``_fixtures/fandom/pages.xml.gz`` holds 23 pages copied from the
+``_fixtures/fandom/pages.xml.gz`` holds 39 pages copied from the
 Gundam Wiki's ``gundam_pages_current.xml.7z`` of 2026-11-15 (Fandom's
 dump; SHA-256 ``89a91167…``), each at the revision that dump holds.
-Their text is cut to the leading infobox, so no article prose is kept.
+Their text is cut to the leading infobox, so no article prose is kept;
+Kunio Okawara's page, which has none, keeps only its ``{{nihongo}}``
+name template.
 The text is © Gundam Wiki contributors, CC BY-SA 3.0; each page's
 history is at ``https://gundam.fandom.com/wiki/<title>?action=history``.
 """

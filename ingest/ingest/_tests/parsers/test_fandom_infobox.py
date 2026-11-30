@@ -8,6 +8,7 @@ from constants.catalog import (
     ArmamentMount,
     EquipmentFit,
     MaterialUse,
+    MobileSuitOrganizationRole,
     MobileSuitRelationType,
     UnitType,
     WorkType,
@@ -17,14 +18,19 @@ from ingest.errors import InfoboxError
 from ingest.parsers.fandom_infobox import (
     Appearance,
     Archetype,
+    CharacterInfobox,
+    Claim,
     Episodes,
+    FactionInfobox,
     Lineage,
     MobileWeaponInfobox,
     Part,
     SeriesInfobox,
     era_name,
     parent_era,
+    parse_character,
     parse_date,
+    parse_faction,
     parse_mobile_weapon,
     parse_number,
     parse_series,
@@ -40,6 +46,18 @@ TURN_A = "\N{FOR ALL}"
 
 def unit(title: str) -> MobileWeaponInfobox:
     infobox = parse_mobile_weapon(title=title, text=saved_page_text(title))
+    assert infobox is not None
+    return infobox
+
+
+def character(title: str) -> CharacterInfobox:
+    infobox = parse_character(title=title, text=saved_page_text(title))
+    assert infobox is not None
+    return infobox
+
+
+def faction(title: str) -> FactionInfobox:
+    infobox = parse_faction(title=title, text=saved_page_text(title))
     assert infobox is not None
     return infobox
 
@@ -325,6 +343,135 @@ class TestSeries:
         assert (
             parse_series(title="RX-78-2 Gundam", text=saved_page_text("RX-78-2 Gundam"))
             is None
+        )
+
+
+class TestLinkFields:
+    def test_reads_pilots_with_their_tags(self) -> None:
+        pilots = unit("RX-78-2 Gundam").pilots
+
+        assert pilots[:4] == (
+            Claim(name="Amuro Ray", tags=("MSG",)),
+            Claim(name="Sayla Mass", tags=("MSG",)),
+            Claim(name="Ryu Jose", tags=("MSG II SoS",)),
+            Claim(name="Shiro Kyoda"),
+        )
+
+    def test_reads_organizations_in_their_roles(self) -> None:
+        organizations = unit("RX-78-2 Gundam").organizations
+
+        assert organizations[:3] == (
+            (MobileSuitOrganizationRole.MANUFACTURER, Claim(name="Earth Federation")),
+            (MobileSuitOrganizationRole.MANUFACTURER, Claim(name="Project V")),
+            (
+                MobileSuitOrganizationRole.OPERATOR,
+                Claim(name="Earth Federation Space Force", tags=("MSG",)),
+            ),
+        )
+
+    def test_reads_a_page_label_organization_by_its_page(self) -> None:
+        assert unit("MS-06F Zaku II").organizations[0] == (
+            MobileSuitOrganizationRole.MANUFACTURER,
+            Claim(name="Zeonic"),
+        )
+
+    def test_reads_designers_without_their_tags(self) -> None:
+        infobox = parse_mobile_weapon(
+            title="RX-78 Gundam",
+            text="{{Infobox/Mobile Weapon\n|type=Suit\n"
+            "|mechdesigner=Kunio Okawara [MSG], Hajime Katoki [IGLOO],"
+            " Kunio Okawara\n}}",
+        )
+
+        assert infobox is not None
+        assert infobox.designers == ("Kunio Okawara", "Hajime Katoki")
+
+    def test_merges_a_page_named_twice(self) -> None:
+        infobox = parse_mobile_weapon(
+            title="RX-78 Gundam",
+            text="{{Infobox/Mobile Weapon\n|type=Suit\n"
+            "|pilot=Amuro Ray [MSG], Amuro Ray, Amuro Ray [MSG II SoS], [MSG]\n"
+            "|developer=Anaheim Electronics\n}}",
+        )
+
+        assert infobox is not None
+        assert infobox.pilots == (Claim(name="Amuro Ray", tags=("MSG", "MSG II SoS")),)
+        assert infobox.organizations == (
+            (MobileSuitOrganizationRole.DEVELOPER, Claim(name="Anaheim Electronics")),
+        )
+
+    def test_reads_a_character_named_as_a_manufacturer(self) -> None:
+        """The loader, not the parser, decides it is the wrong kind."""
+        infobox = unit("GAT-X105B/FP Build Strike Gundam Full Package")
+
+        assert infobox.organizations == (
+            (MobileSuitOrganizationRole.MANUFACTURER, Claim(name="Sei Iori")),
+        )
+        assert infobox.pilots == (Claim(name="Sei Iori"), Claim(name="Reiji"))
+
+
+class TestCharacters:
+    def test_reads_a_character(self) -> None:
+        amuro = character("Amuro Ray")
+
+        assert (amuro.name, amuro.name_ja) == ("Amuro Ray", "アムロ・レイ")
+        assert amuro.appearances[0] == Appearance(
+            episodes=Episodes(first=1, last=43), title="Mobile Suit Gundam"
+        )
+
+    def test_names_a_version_page_after_its_english_name(self) -> None:
+        assert character("Amuro Ray (Origin)").name == "Amuro Ray"
+
+    def test_falls_back_to_the_whole_title(self) -> None:
+        assert parse_character(
+            title="Char Aznable (GQ)", text="{{Infobox/Gundam/Character\n}}"
+        ) == CharacterInfobox(appearances=(), name="Char Aznable (GQ)", name_ja=None)
+
+    def test_reads_an_unnamed_character(self) -> None:
+        silver_fox = character("Silver Fox")
+
+        assert silver_fox.name == "Silver Fox"
+        assert [appearance.title for appearance in silver_fox.appearances] == [
+            (
+                "Mobile Suit Zeta Gundam: Day After Tomorrow - From Kai Shiden"
+                "\N{ACUTE ACCENT}s Report"
+            )
+        ]
+
+    def test_has_no_character_infobox_on_a_faction_page(self) -> None:
+        assert parse_character(title="Zeonic", text=saved_page_text("Zeonic")) is None
+
+
+class TestFactions:
+    def test_reads_a_faction_with_its_parent(self) -> None:
+        forces = faction("Earth Federation Forces")
+
+        assert (forces.name, forces.parent) == (
+            "Earth Federation Forces",
+            "Earth Federation",
+        )
+        assert forces.appearances[0].title == "Mobile Suit Gundam"
+
+    def test_reads_a_faction_with_no_parent(self) -> None:
+        assert faction("Zeonic") == FactionInfobox(
+            appearances=(
+                Appearance(
+                    episodes=Episodes(),
+                    title="Developers: Mobile Suit Gundam Before One Year War",
+                ),
+            ),
+            name="Zeonic",
+            parent=None,
+        )
+
+    def test_falls_back_to_the_title(self) -> None:
+        assert parse_faction(
+            title="Titans", text="{{Infobox/Gundam/Faction\n|era=Universal Century\n}}"
+        ) == FactionInfobox(appearances=(), name="Titans", parent=None)
+
+    def test_has_no_faction_infobox_on_a_character_page(self) -> None:
+        assert (
+            parse_faction(title="Amuro Ray", text=saved_page_text("Amuro Ray")) is None
         )
 
 
