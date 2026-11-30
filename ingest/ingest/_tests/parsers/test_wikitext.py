@@ -6,6 +6,7 @@ from pytest_mock import MockerFixture
 
 from ingest.parsers.wikitext import (
     Entry,
+    Quantity,
     entries,
     find_template,
     literal,
@@ -81,13 +82,12 @@ class TestEntries:
                 Entry(
                     name="Beam Saber",
                     note="2 x Beam Javelin",
-                    quantity_max=2,
-                    quantity_min=2,
+                    quantity=Quantity(low=2, high=2),
                 ),
             ),
             (
                 "1-2 x Hyper Bazooka",
-                Entry(name="Hyper Bazooka", quantity_max=2, quantity_min=1),
+                Entry(name="Hyper Bazooka", quantity=Quantity(low=1, high=2)),
             ),
             ("Amuro Ray [MSG]", Entry(name="Amuro Ray", tags=("MSG",))),
             (
@@ -121,7 +121,7 @@ class TestEntries:
             ("1 Xeku Eins", Entry(name="1 Xeku Eins")),
             (
                 "0-2 x Vulcan Gun",
-                Entry(name="Vulcan Gun", quantity_max=2, quantity_min=0),
+                Entry(name="Vulcan Gun", quantity=Quantity(low=0, high=2)),
             ),
             ("0 x Vulcan Gun", Entry(name="Vulcan Gun")),
             ("0-0 x Vulcan Gun", Entry(name="Vulcan Gun")),

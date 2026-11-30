@@ -149,14 +149,11 @@ class SuitWriter:
             if work_id in seen:
                 continue
             seen.add(work_id)
-            first, last = _episodes(
-                first=appearance.first_episode, last=appearance.last_episode
-            )
             self._suits.create_or_update_appearance(
                 payload={
-                    "first_episode": first,
+                    "first_episode": appearance.episodes.first,
                     "is_debut": work_id == debut,
-                    "last_episode": last,
+                    "last_episode": appearance.episodes.last,
                     "mobile_suit_id": suit_id,
                     "source_id": source_id,
                     "work_id": work_id,
@@ -219,13 +216,3 @@ class SuitWriter:
                 }
             )
             context.stats.rows_written += 1
-
-
-def _episodes(*, first: int | None, last: int | None) -> tuple[int | None, int | None]:
-    """Drop a last episode the table's checks would refuse.
-
-    The parser already gives no episode below 1.
-    """
-    if first is None or (last is not None and last < first):
-        last = None
-    return first, last

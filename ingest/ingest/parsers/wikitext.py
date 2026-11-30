@@ -56,6 +56,17 @@ comma does not separate entries; decoding it before the split would.
 """
 
 
+class Quantity(ValueObject, frozen=True):
+    """A listed count: ``2 x`` is two to two, ``0-2 x`` up to two.
+
+    ``low`` is at least zero, and ``high`` at least one and at least
+    ``low``; ``_entry`` gives no quantity for anything else.
+    """
+
+    low: int
+    high: int
+
+
 class Entry(ValueObject, frozen=True):
     """One entry of a list field, as the infobox writes it."""
 
@@ -63,12 +74,16 @@ class Entry(ValueObject, frozen=True):
     """The entry without its count, tags or note; for ``Page;Label``,
     the label."""
     note: str | None = None
-    """The text after the first ``~``; for ``series``, the episodes."""
+    """The text after the first ``~``. What it means is the field's to
+    say: free text on a part, ``first~last`` episodes on ``series``,
+    a ``V`` or ``C`` lineage suffix on ``archetype``; each field's
+    reader in ``fandom_infobox`` parses it."""
     page: str | None = None
     """The page a ``Page;Label`` entry links; ``None`` for a plain one,
     whose name is its own link."""
-    quantity_max: int | None = None
-    quantity_min: int | None = None
+    quantity: Quantity | None = None
+    """The ``N x`` or ``N-M x`` count; ``None`` when none is written,
+    or when it counts nothing (``0 x``, ``3-1 x``)."""
     tags: tuple[str, ...] = ()
     """Series short names, or now and then a full series title."""
 
@@ -169,15 +184,15 @@ def _leading_template(text: str) -> str | None:
 
 def _entry(raw: str) -> Entry:
     head, tilde, note = raw.strip().partition("~")
-    quantity_min = quantity_max = None
+    quantity = None
     if match := _QUANTITY.match(head):
-        quantity_min = int(match.group(1))
-        quantity_max = int(match.group(2) or match.group(1))
+        low = int(match.group(1))
+        high = int(match.group(2) or match.group(1))
         head = head[match.end() :]
-        # Zero starts a range ("0-2 x": up to two), but a count of zero,
-        # or a range that runs backwards, counts nothing: no count.
-        if quantity_max == 0 or quantity_max < quantity_min:
-            quantity_min = quantity_max = None
+        # NOTE: zero starts a range ("0-2 x": up to two), but a count of
+        # zero, or a range that runs backwards, counts nothing.
+        if high > 0 and high >= low:
+            quantity = Quantity(low=low, high=high)
     tags: tuple[str, ...] = ()
     if match := _TAGS.search(head):
         tags = tuple(literal(tag.strip()) for tag in _TAG.findall(match.group(1)))
@@ -187,8 +202,7 @@ def _entry(raw: str) -> Entry:
         name=_squeeze(label if semicolon and label.strip() else page),
         note=(literal(note.strip()) or None) if tilde else None,
         page=(_squeeze(page) or None) if semicolon else None,
-        quantity_max=quantity_max,
-        quantity_min=quantity_min,
+        quantity=quantity,
         tags=tags,
     )
 

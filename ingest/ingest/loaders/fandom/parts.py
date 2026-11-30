@@ -24,6 +24,7 @@ from constants.catalog import (
 from ingest.loaders.fandom.context import LoadContext, ReviewItem, item
 from ingest.loaders.fandom_pages import PageRef, UnitPage
 from ingest.parsers.fandom_infobox import Part, Parts
+from ingest.parsers.wikitext import Quantity
 from ingest.runs import summarize_error
 from ingest.slugs import plan_slugs, slugify
 from models.armament.facade import ArmamentFacade
@@ -185,8 +186,12 @@ class PartWriter:
                 )
                 note = None
             spec = PART_KINDS[kind]
+            count = part.quantity
             counts = (
-                {"quantity_max": part.quantity_max, "quantity_min": part.quantity_min}
+                {
+                    "quantity_max": count.high if count else None,
+                    "quantity_min": count.low if count else None,
+                }
                 if spec.counted
                 else {}
             )
@@ -293,16 +298,11 @@ def _merge(*, first: Part, second: Part) -> Part:
     Counts add up when both are given; otherwise the count is unknown.
     Distinct notes are joined.
     """
-
-    def total(a: int | None, b: int | None) -> int | None:
-        return a + b if a is not None and b is not None else None
-
+    a, b = first.quantity, second.quantity
     notes = [note for note in (first.note, second.note) if note]
-    return Part.model_validate(
-        first.model_dump()
-        | {
-            "note": "; ".join(dict.fromkeys(notes)) or None,
-            "quantity_max": total(first.quantity_max, second.quantity_max),
-            "quantity_min": total(first.quantity_min, second.quantity_min),
-        }
+    return Part(
+        name=first.name,
+        note="; ".join(dict.fromkeys(notes)) or None,
+        page=first.page,
+        quantity=Quantity(low=a.low + b.low, high=a.high + b.high) if a and b else None,
     )

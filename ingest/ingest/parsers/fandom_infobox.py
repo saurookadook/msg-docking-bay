@@ -28,6 +28,7 @@ from constants.catalog import (
 from ingest.errors import InfoboxError
 from ingest.parsers.wikitext import (
     Entry,
+    Quantity,
     entries,
     find_template,
     literal,
@@ -134,11 +135,21 @@ class Archetype(ValueObject, frozen=True):
     name: str
 
 
+class Episodes(ValueObject, frozen=True):
+    """The episodes a unit appears in: ``~1~43``, or open-ended ``~6~``.
+
+    ``last`` is ``None`` when the page gives none, and also when the
+    catalog's checks would refuse it: with no ``first``, or before it.
+    """
+
+    first: int | None = None
+    last: int | None = None
+
+
 class Appearance(ValueObject, frozen=True):
     """A ``series`` entry: a work the unit is in, with its episodes."""
 
-    first_episode: int | None
-    last_episode: int | None
+    episodes: Episodes
     title: str
 
 
@@ -149,8 +160,7 @@ class Part(ValueObject, frozen=True):
     note: str | None = None
     page: str | None = None
     """The page a ``Page;Label`` entry links, when it differs."""
-    quantity_max: int | None = None
-    quantity_min: int | None = None
+    quantity: Quantity | None = None
 
 
 class Parts(ValueObject, frozen=True):
@@ -371,12 +381,13 @@ def total_thrust(value: str) -> float | None:
     for entry in entries(value):
         name = _TOTAL_PREFIX.sub("", entry.name)
         number = parse_number(name)
-        if number is None or entry.quantity_max != entry.quantity_min:
+        count = entry.quantity
+        if number is None or (count is not None and count.low != count.high):
             return None
         if name != entry.name or (entry.note and "total" in entry.note.lower()):
             stated.append(number)
         else:
-            itemised.append(number * (entry.quantity_min or 1))
+            itemised.append(number * (count.low if count else 1))
     total = sum(itemised) if itemised else sum(stated)
     return total or None
 
@@ -445,8 +456,7 @@ def _part(entry: Entry) -> Part:
         name=entry.name,
         note=entry.note,
         page=entry.page if entry.page != entry.name else None,
-        quantity_max=entry.quantity_max,
-        quantity_min=entry.quantity_min,
+        quantity=entry.quantity,
     )
 
 
@@ -468,11 +478,13 @@ def _appearances(value: str) -> list[Appearance]:
     for entry in entries(value):
         if not entry.name:
             continue
-        first, _, last = (entry.note or "").partition("~")
+        first_text, _, last_text = (entry.note or "").partition("~")
+        first, last = _episode(first_text), _episode(last_text)
+        if first is None or (last is not None and last < first):
+            last = None
         found.append(
             Appearance(
-                first_episode=_episode(first),
-                last_episode=_episode(last),
+                episodes=Episodes(first=first, last=last),
                 title=normalize_name(entry.target),
             )
         )

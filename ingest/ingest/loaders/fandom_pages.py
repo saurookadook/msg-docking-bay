@@ -35,11 +35,17 @@ class PageRef(ValueObject, frozen=True):
     title: str
 
 
-class PageMeta(ValueObject, frozen=True):
+class PageMeta(PageRef, frozen=True):
     """A loaded page's identity, without its text."""
 
-    page_id: int
     revision_id: int
+
+
+class Redirect(ValueObject, frozen=True):
+    """A main-namespace redirect page."""
+
+    target: str
+    """The title it points at, which may name a section."""
     title: str
 
 
@@ -75,8 +81,8 @@ class ScannedDump(ValueObject, frozen=True):
     newest_revision_at: AwareDatetime | None
     """The newest revision in the whole dump: the run's watermark."""
     pages_seen: int
-    redirects: Mapping[str, tuple[str, str]]
-    """Main-namespace redirects, by ``title_key``: title and target."""
+    redirects: Mapping[str, Redirect]
+    """Main-namespace redirects, by ``title_key``."""
     units: tuple[UnitPage, ...]
     works: tuple[WorkPage, ...]
 
@@ -93,20 +99,19 @@ class ScannedDump(ValueObject, frozen=True):
                 return article
             if (redirect := self.redirects.get(key)) is None:
                 return None
-            target = redirect[1]
-            if "#" in target:
+            if "#" in redirect.target:
                 return None
-            key = title_key(target)
+            key = title_key(redirect.target)
         return None
 
     def redirects_to(self, page_ids: Iterable[int]) -> dict[str, int]:
         """Return each redirect title that reaches one of the pages."""
         wanted = set(page_ids)
         found: dict[str, int] = {}
-        for title, _ in self.redirects.values():
-            article = self.resolve(title)
+        for redirect in self.redirects.values():
+            article = self.resolve(redirect.title)
             if article is not None and article.page_id in wanted:
-                found[title] = article.page_id
+                found[redirect.title] = article.page_id
         return found
 
 
@@ -114,7 +119,7 @@ def scan(pages: Iterable[DumpPage]) -> ScannedDump:
     """Sort the dump's pages, parsing each infobox once."""
     sorted_pages = _SortedPages()
     articles: dict[str, PageRef] = {}
-    redirects: dict[str, tuple[str, str]] = {}
+    redirects: dict[str, Redirect] = {}
     newest: datetime | None = None
     seen = 0
     for page in pages:
@@ -125,7 +130,7 @@ def scan(pages: Iterable[DumpPage]) -> ScannedDump:
             continue
         key = title_key(page.title)
         if page.redirect_to is not None:
-            redirects[key] = (page.title, page.redirect_to)
+            redirects[key] = Redirect(target=page.redirect_to, title=page.title)
             continue
         articles[key] = PageRef(page_id=page.page_id, title=page.title)
         # A cheap test first: parsing every article's wikitext would

@@ -17,6 +17,7 @@ from ingest.errors import InfoboxError
 from ingest.parsers.fandom_infobox import (
     Appearance,
     Archetype,
+    Episodes,
     Lineage,
     MobileWeaponInfobox,
     Part,
@@ -30,6 +31,7 @@ from ingest.parsers.fandom_infobox import (
     split_model_number,
     total_thrust,
 )
+from ingest.parsers.wikitext import Quantity
 
 NU = "\N{GREEK SMALL LETTER NU}"
 ZETA = "\N{GREEK CAPITAL LETTER ZETA}"
@@ -103,18 +105,18 @@ class TestRX782Gundam:
         appearances = unit("RX-78-2 Gundam").appearances
 
         assert (
-            Appearance(first_episode=1, last_episode=43, title="Mobile Suit Gundam")
+            Appearance(episodes=Episodes(first=1, last=43), title="Mobile Suit Gundam")
             in appearances
         )
         assert (
             Appearance(
-                first_episode=None, last_episode=None, title="Mobile Suit Gundam I"
+                episodes=Episodes(first=None, last=None), title="Mobile Suit Gundam I"
             )
             in appearances
         )
         assert (
             Appearance(
-                first_episode=6, last_episode=None, title="Gundam Build Fighters Try"
+                episodes=Episodes(first=6, last=None), title="Gundam Build Fighters Try"
             )
             in appearances
         )
@@ -124,15 +126,14 @@ class TestRX782Gundam:
 
         assert parts.armaments[0] == (
             ArmamentMount.FIXED,
-            Part(name="60mm Vulcan Gun", quantity_max=2, quantity_min=2),
+            Part(name="60mm Vulcan Gun", quantity=Quantity(low=2, high=2)),
         )
         assert (
             ArmamentMount.HANDHELD,
             Part(
                 name="Beam Saber",
                 note="2 x Beam Javelin",
-                quantity_max=2,
-                quantity_min=2,
+                quantity=Quantity(low=2, high=2),
             ),
         ) in parts.armaments
         assert (
@@ -239,7 +240,9 @@ class TestOtherUnits:
             Archetype(lineage=Lineage.VARIANT, name="MS-09 Dom"),
         )
         assert infobox.appearances == (
-            Appearance(first_episode=24, last_episode=43, title="Mobile Suit Gundam"),
+            Appearance(
+                episodes=Episodes(first=24, last=43), title="Mobile Suit Gundam"
+            ),
         )
 
     def test_reads_no_episode_from_a_superscript(self) -> None:
@@ -249,8 +252,10 @@ class TestOtherUnits:
         )
 
         assert infobox is not None
+        # The "\u00b2" is no episode, and a last episode with no first
+        # is dropped, as the appearances table requires.
         assert infobox.appearances == (
-            Appearance(first_episode=None, last_episode=3, title="Mobile Suit Gundam"),
+            Appearance(episodes=Episodes(), title="Mobile Suit Gundam"),
         )
 
     def test_has_no_infobox_on_a_part_page(self) -> None:
