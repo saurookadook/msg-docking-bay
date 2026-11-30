@@ -7,7 +7,7 @@
 - [x] PR 2b: `feat(backend): add mobile suit, spec sheet and part tables`
 - [x] PR 2c: `feat(backend): add character, organization and designer tables`
 - [x] PR 3: `feat(ingest): add the ingest service scaffold`
-- [ ] PR 4: `feat(ingest): seed mobile suits from a Gundam Wiki dump`
+- [x] PR 4: `feat(ingest): seed mobile suits from a Gundam Wiki dump`
 - [ ] PR 4b: `feat(ingest): seed characters, organizations and designers from the dump`
 - [ ] PR 5: `feat(ingest): sync Gundam Wiki changes through the MediaWiki API`
 - [ ] PR 6: `feat(ingest): ingest works from Wikimedia`
