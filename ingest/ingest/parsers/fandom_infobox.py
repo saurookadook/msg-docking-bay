@@ -480,7 +480,8 @@ def _appearances(value: str) -> list[Appearance]:
 
 def _episode(value: str) -> int | None:
     text = value.strip()
-    return int(text) if text.isdigit() and int(text) > 0 else None
+    # isdecimal, not isdigit: isdigit accepts "²", which int() refuses.
+    return int(text) if text.isdecimal() and int(text) > 0 else None
 
 
 def _tabs(value: str) -> list[str]:

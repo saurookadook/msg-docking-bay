@@ -223,6 +223,15 @@ class TestOtherUnits:
         assert infobox.archetypes == (Archetype(Lineage.VARIANT, "MS-09 Dom"),)
         assert infobox.appearances == (Appearance(24, 43, "Mobile Suit Gundam"),)
 
+    def test_reads_no_episode_from_a_superscript(self) -> None:
+        infobox = parse_mobile_weapon(
+            "X",
+            "{{Infobox/Mobile Weapon|type=Suit|series=Mobile Suit Gundam~\u00b2~3}}",
+        )
+
+        assert infobox is not None
+        assert infobox.appearances == (Appearance(None, 3, "Mobile Suit Gundam"),)
+
     def test_has_no_infobox_on_a_part_page(self) -> None:
         assert parse_mobile_weapon("Beam Saber", saved_page_text("Beam Saber")) is None
 
