@@ -17,7 +17,7 @@ import uuid
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Final, Literal, assert_never
 
@@ -356,7 +356,7 @@ class _Loader:
                     field_name=name,
                     value=invalid.page.title,
                 )
-                for name in invalid.error.missing
+                for name in invalid.missing
             ]
             self._replace_items(invalid.page.page_id, invalid.page.title, items)
             self.session.commit()
@@ -538,7 +538,7 @@ class _Loader:
                 part_id=part_id,
                 slot=slot,
                 sheet_id=sheet_id,
-                part=replace(part, note=note),
+                part=part.with_note(note),
             )
             self.stats.rows_written += 1
 
@@ -844,11 +844,13 @@ def _merge(*, first: Part, second: Part) -> Part:
         return a + b if a is not None and b is not None else None
 
     notes = [note for note in (first.note, second.note) if note]
-    return replace(
-        first,
-        note="; ".join(dict.fromkeys(notes)) or None,
-        quantity_max=total(first.quantity_max, second.quantity_max),
-        quantity_min=total(first.quantity_min, second.quantity_min),
+    return Part.model_validate(
+        first.model_dump()
+        | {
+            "note": "; ".join(dict.fromkeys(notes)) or None,
+            "quantity_max": total(first.quantity_max, second.quantity_max),
+            "quantity_min": total(first.quantity_min, second.quantity_min),
+        }
     )
 
 

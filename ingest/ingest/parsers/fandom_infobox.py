@@ -11,10 +11,9 @@ to rows is the loader's job.
 
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
 from datetime import date
 from enum import StrEnum
-from typing import Final, assert_never
+from typing import Final, Self, assert_never
 
 from mwparserfromhell.wikicode import Wikicode
 
@@ -36,6 +35,7 @@ from ingest.parsers.wikitext import (
     plain_text,
     template_fields,
 )
+from ingest.value_object import ValueObject
 
 MOBILE_WEAPON_TEMPLATE: Final = "Infobox/Mobile Weapon"
 SERIES_TEMPLATE: Final = "Infobox/Gundam/Series"
@@ -127,16 +127,14 @@ class Lineage(StrEnum):
                 assert_never(self)
 
 
-@dataclass(frozen=True)
-class Archetype:
+class Archetype(ValueObject, frozen=True):
     """A unit this one derives from, and how."""
 
     lineage: Lineage
     name: str
 
 
-@dataclass(frozen=True)
-class Appearance:
+class Appearance(ValueObject, frozen=True):
     """A ``series`` entry: a work the unit is in, with its episodes."""
 
     first_episode: int | None
@@ -144,8 +142,7 @@ class Appearance:
     title: str
 
 
-@dataclass(frozen=True)
-class Part:
+class Part(ValueObject, frozen=True):
     """A part a sheet lists, with its count and note."""
 
     name: str
@@ -155,9 +152,12 @@ class Part:
     quantity_max: int | None = None
     quantity_min: int | None = None
 
+    def with_note(self, note: str | None) -> Self:
+        """Return a revalidated copy with another ``note`` (PYD-10)."""
+        return type(self).model_validate(self.model_dump() | {"note": note})
 
-@dataclass(frozen=True)
-class Parts:
+
+class Parts(ValueObject, frozen=True):
     """The base sheet's parts, by kind and placement."""
 
     armaments: tuple[tuple[ArmamentMount, Part], ...] = ()
@@ -166,19 +166,17 @@ class Parts:
     powerplants: tuple[Part, ...] = ()
 
 
-@dataclass(frozen=True)
-class SheetClaim:
+class SheetClaim(ValueObject, frozen=True):
     """One spec sheet: the base one, or a named configuration."""
 
     configuration: str | None
     """``None`` for the base sheet; otherwise the note as written."""
-    raw_infobox: dict[str, str]
-    values: dict[str, float]
+    raw_infobox: Mapping[str, str]
+    values: Mapping[str, float]
     """Spec sheet columns, in SI units."""
 
 
-@dataclass(frozen=True)
-class MobileWeaponInfobox:
+class MobileWeaponInfobox(ValueObject, frozen=True):
     """What a unit page's infobox claims."""
 
     archetypes: tuple[Archetype, ...]
@@ -198,8 +196,7 @@ class MobileWeaponInfobox:
     """``None`` for a type the catalog leaves out (a Ship, say)."""
 
 
-@dataclass(frozen=True)
-class SeriesInfobox:
+class SeriesInfobox(ValueObject, frozen=True):
     """What a work page's infobox claims."""
 
     end_date: date | None
@@ -211,12 +208,13 @@ class SeriesInfobox:
     work_type: WorkType
 
 
-@dataclass(frozen=True)
-class _Spec:
+def _as_written(value: float, note: str | None) -> float:
+    return value
+
+
+class _Spec(ValueObject, frozen=True):
     column: str
-    convert: Callable[[float, str | None], float] = field(
-        default=lambda value, note: value
-    )
+    convert: Callable[[float, str | None], float] = _as_written
 
 
 def _tonnes(value: float, note: str | None) -> float:
@@ -232,15 +230,15 @@ def _speed(value: float, note: str | None) -> float:
 
 
 SPECS: Final[Mapping[str, _Spec]] = {
-    "emptyweight": _Spec("empty_weight_kg", _tonnes),
-    "headheight": _Spec("head_height_m"),
-    "height": _Spec("overall_height_m"),
-    "maxaccel": _Spec("max_acceleration_g"),
-    "maxspeed": _Spec("max_speed_kmh", _speed),
-    "poweroutput": _Spec("generator_output_kw"),
-    "sensorrange": _Spec("sensor_range_m"),
-    "turntime": _Spec("turn_time_s"),
-    "weight": _Spec("gross_weight_kg", _tonnes),
+    "emptyweight": _Spec(column="empty_weight_kg", convert=_tonnes),
+    "headheight": _Spec(column="head_height_m"),
+    "height": _Spec(column="overall_height_m"),
+    "maxaccel": _Spec(column="max_acceleration_g"),
+    "maxspeed": _Spec(column="max_speed_kmh", convert=_speed),
+    "poweroutput": _Spec(column="generator_output_kw"),
+    "sensorrange": _Spec(column="sensor_range_m"),
+    "turntime": _Spec(column="turn_time_s"),
+    "weight": _Spec(column="gross_weight_kg", convert=_tonnes),
 }
 """Each spec field's column and unit: t for weights (stored as kg),
 then m, G, km/h, kW, m and s, as the Property pages define them."""
@@ -391,7 +389,8 @@ def _sheets(
     fields: Mapping[str, str], codes: Mapping[str, Wikicode]
 ) -> list[SheetClaim]:
     base_values: dict[str, float] = {}
-    named: dict[str, SheetClaim] = {}
+    # Each named configuration's values and raw fields, by its note.
+    named: dict[str, tuple[dict[str, float], dict[str, str]]] = {}
     for name, spec in SPECS.items():
         for index, entry in enumerate(entries(fields.get(name, ""))):
             number = parse_number(entry.name)
@@ -401,11 +400,9 @@ def _sheets(
             if index == 0:
                 base_values[spec.column] = converted
             elif entry.note is not None:
-                sheet = named.setdefault(
-                    entry.note, SheetClaim(entry.note, raw_infobox={}, values={})
-                )
-                sheet.values[spec.column] = converted
-                sheet.raw_infobox[name] = f"{entry.name}~{entry.note}"
+                values, raw_fields = named.setdefault(entry.note, ({}, {}))
+                values[spec.column] = converted
+                raw_fields[name] = f"{entry.name}~{entry.note}"
     thrust = total_thrust(fields.get(THRUST_FIELD, ""))
     if thrust is not None:
         base_values["total_thrust_kg"] = thrust
@@ -414,7 +411,13 @@ def _sheets(
         for name, code in codes.items()
         if name not in NOT_RAW and str(code).strip()
     }
-    return [SheetClaim(None, raw_infobox=raw, values=base_values), *named.values()]
+    return [
+        SheetClaim(configuration=None, raw_infobox=raw, values=base_values),
+        *(
+            SheetClaim(configuration=note, raw_infobox=raw_fields, values=values)
+            for note, (values, raw_fields) in named.items()
+        ),
+    ]
 
 
 def _parts(fields: Mapping[str, str]) -> Parts:

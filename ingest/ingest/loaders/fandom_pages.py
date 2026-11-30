@@ -6,10 +6,11 @@ page that has an infobox. The page text is dropped once parsed.
 """
 
 import unicodedata
-from collections.abc import Iterable
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Mapping
 from datetime import datetime
 from typing import Final
+
+from pydantic import AwareDatetime
 
 from ingest.errors import InfoboxError
 from ingest.parsers.fandom_infobox import (
@@ -20,22 +21,21 @@ from ingest.parsers.fandom_infobox import (
 )
 from ingest.parsers.wikitext import normalize_name
 from ingest.services.fandom_dump import MAIN_NAMESPACE, DumpPage
+from ingest.value_object import ValueObject
 
 REDIRECT_HOPS: Final = 3
 """How many redirects a name may pass through to reach its article.
 MediaWiki itself follows one; the dump has a few chains of two."""
 
 
-@dataclass(frozen=True)
-class PageRef:
+class PageRef(ValueObject, frozen=True):
     """An article: the page a name resolves to."""
 
     page_id: int
     title: str
 
 
-@dataclass(frozen=True)
-class PageMeta:
+class PageMeta(ValueObject, frozen=True):
     """A loaded page's identity, without its text."""
 
     page_id: int
@@ -43,46 +43,42 @@ class PageMeta:
     title: str
 
 
-@dataclass(frozen=True)
-class UnitPage:
+class UnitPage(ValueObject, frozen=True):
     """A unit page in scope, with its parsed infobox."""
 
     infobox: MobileWeaponInfobox
     page: PageMeta
 
 
-@dataclass(frozen=True)
-class WorkPage:
+class WorkPage(ValueObject, frozen=True):
     """A work page, with its parsed infobox."""
 
     infobox: SeriesInfobox
     page: PageMeta
 
 
-@dataclass(frozen=True)
-class InvalidPage:
+class InvalidPage(ValueObject, frozen=True):
     """A page whose infobox lacks a required field (SOUP-12)."""
 
-    error: InfoboxError
+    missing: tuple[str, ...]
+    """Every required field the infobox lacks, as ``InfoboxError``
+    named them."""
     page: PageMeta
 
 
-@dataclass
-class ScannedDump:
+class ScannedDump(ValueObject, frozen=True):
     """Every page the load needs, sorted, with titles to resolve by."""
 
-    articles: dict[str, PageRef] = field(default_factory=dict[str, PageRef])
+    articles: Mapping[str, PageRef]
     """Main-namespace articles, by ``title_key``."""
-    invalid: list[InvalidPage] = field(default_factory=list[InvalidPage])
-    newest_revision_at: datetime | None = None
+    invalid: tuple[InvalidPage, ...]
+    newest_revision_at: AwareDatetime | None
     """The newest revision in the whole dump: the run's watermark."""
-    pages_seen: int = 0
-    redirects: dict[str, tuple[str, str]] = field(
-        default_factory=dict[str, tuple[str, str]]
-    )
+    pages_seen: int
+    redirects: Mapping[str, tuple[str, str]]
     """Main-namespace redirects, by ``title_key``: title and target."""
-    units: list[UnitPage] = field(default_factory=list[UnitPage])
-    works: list[WorkPage] = field(default_factory=list[WorkPage])
+    units: tuple[UnitPage, ...]
+    works: tuple[WorkPage, ...]
 
     def resolve(self, name: str) -> PageRef | None:
         """Return the article a name is, or redirects to.
@@ -116,27 +112,36 @@ class ScannedDump:
 
 def scan(pages: Iterable[DumpPage]) -> ScannedDump:
     """Sort the dump's pages, parsing each infobox once."""
-    scanned = ScannedDump()
+    sorted_pages = _SortedPages()
+    articles: dict[str, PageRef] = {}
+    redirects: dict[str, tuple[str, str]] = {}
+    newest: datetime | None = None
+    seen = 0
     for page in pages:
-        scanned.pages_seen += 1
-        if (
-            scanned.newest_revision_at is None
-            or page.revision_at > scanned.newest_revision_at
-        ):
-            scanned.newest_revision_at = page.revision_at
+        seen += 1
+        if newest is None or page.revision_at > newest:
+            newest = page.revision_at
         if page.namespace != MAIN_NAMESPACE:
             continue
         key = title_key(page.title)
         if page.redirect_to is not None:
-            scanned.redirects[key] = (page.title, page.redirect_to)
+            redirects[key] = (page.title, page.redirect_to)
             continue
-        scanned.articles[key] = PageRef(page_id=page.page_id, title=page.title)
+        articles[key] = PageRef(page_id=page.page_id, title=page.title)
         # A cheap test first: parsing every article's wikitext would
         # triple the scan's time, and only infobox pages are loaded.
         if "Infobox" not in page.text:
             continue
-        _sort(scanned, page)
-    return scanned
+        sorted_pages.add(page)
+    return ScannedDump(
+        articles=articles,
+        invalid=tuple(sorted_pages.invalid),
+        newest_revision_at=newest,
+        pages_seen=seen,
+        redirects=redirects,
+        units=tuple(sorted_pages.units),
+        works=tuple(sorted_pages.works),
+    )
 
 
 def title_key(title: str) -> str:
@@ -150,19 +155,28 @@ def title_key(title: str) -> str:
     return text[:1].upper() + text[1:]
 
 
-def _sort(scanned: ScannedDump, page: DumpPage) -> None:
-    meta = PageMeta(
-        page_id=page.page_id, revision_id=page.revision_id, title=page.title
-    )
-    try:
-        unit = parse_mobile_weapon(title=page.title, text=page.text)
-    except InfoboxError as exc:
-        scanned.invalid.append(InvalidPage(error=exc, page=meta))
-        return
-    if unit is not None:
-        if unit.unit_type is not None:
-            scanned.units.append(UnitPage(infobox=unit, page=meta))
-        return
-    work = parse_series(title=page.title, text=page.text)
-    if work is not None:
-        scanned.works.append(WorkPage(infobox=work, page=meta))
+class _SortedPages:
+    """The infobox pages ``scan`` has parsed so far, by kind."""
+
+    def __init__(self) -> None:
+        self.invalid: list[InvalidPage] = []
+        self.units: list[UnitPage] = []
+        self.works: list[WorkPage] = []
+
+    def add(self, page: DumpPage) -> None:
+        """Parse a page's infobox and keep it with its kind."""
+        meta = PageMeta(
+            page_id=page.page_id, revision_id=page.revision_id, title=page.title
+        )
+        try:
+            unit = parse_mobile_weapon(title=page.title, text=page.text)
+        except InfoboxError as exc:
+            self.invalid.append(InvalidPage(missing=exc.missing, page=meta))
+            return
+        if unit is not None:
+            if unit.unit_type is not None:
+                self.units.append(UnitPage(infobox=unit, page=meta))
+            return
+        work = parse_series(title=page.title, text=page.text)
+        if work is not None:
+            self.works.append(WorkPage(infobox=work, page=meta))

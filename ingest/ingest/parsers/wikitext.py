@@ -9,7 +9,6 @@ maps live in ``fandom_infobox``.
 
 import re
 import unicodedata
-from dataclasses import dataclass
 from typing import Final
 
 import mwparserfromhell
@@ -24,6 +23,8 @@ from mwparserfromhell.nodes import (
     Wikilink,
 )
 from mwparserfromhell.wikicode import Wikicode
+
+from ingest.value_object import ValueObject
 
 _INVISIBLE: Final = re.compile(r"[\u200b-\u200f\u2060\ufeff]")
 """Zero-width marks and joiners, such as the U+200E that five pages
@@ -55,8 +56,7 @@ comma does not separate entries; decoding it before the split would.
 """
 
 
-@dataclass(frozen=True)
-class Entry:
+class Entry(ValueObject, frozen=True):
     """One entry of a list field, as the infobox writes it."""
 
     name: str

@@ -11,7 +11,6 @@ import tempfile
 import xml.etree.ElementTree as ET
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Final
@@ -19,8 +18,10 @@ from urllib.parse import quote
 
 import py7zr
 from py7zr.exceptions import Bad7zFile
+from pydantic import AwareDatetime
 
 from ingest.errors import FandomDumpError
+from ingest.value_object import ValueObject
 
 logger = logging.getLogger(__name__)
 
@@ -33,25 +34,23 @@ _EXPORT_NS: Final = "{http://www.mediawiki.org/xml/export-0.11/}"
 """The export schema both the 2022 and the 2026 dumps use."""
 
 
-@dataclass(frozen=True)
-class DumpPage:
+class DumpPage(ValueObject, frozen=True):
     """One page as the dump holds it, at its newest revision."""
 
     namespace: int
     page_id: int
     redirect_to: str | None
     """The target title of a redirect page; ``None`` for an article."""
-    revision_at: datetime
+    revision_at: AwareDatetime
     revision_id: int
     text: str
     title: str
 
 
-@dataclass(frozen=True)
-class Dump:
+class Dump(ValueObject, frozen=True):
     """An extracted dump: when it was made, and its pages."""
 
-    retrieved_at: datetime
+    retrieved_at: AwareDatetime
     """The archive entry's modification time: when Fandom made the
     copy, which every source row from it records (``retrieved_at``).
     """

@@ -127,12 +127,12 @@ class TestPlanSlugs:
     def test_lists_a_title_with_no_slug(self) -> None:
         plan = plan_slugs({1: "侍ノ弐", 2: "Zaku"}, [key(1, "samurai")])
 
-        assert plan == SlugPlan(slugs={2: "zaku"}, unmapped=[1])
+        assert plan == SlugPlan(slugs={2: "zaku"}, unmapped=(1,))
 
     def test_lists_a_page_whose_suffixed_slug_is_taken_too(self) -> None:
         plan = plan_slugs({5: "Zaku"}, [key(1, "zaku"), key(None, "zaku-5")])
 
-        assert plan == SlugPlan(unmapped=[5])
+        assert plan == SlugPlan(unmapped=(5,))
 
 
 class TestPlanRedirectSlugs:
@@ -160,14 +160,14 @@ class TestPlanRedirectSlugs:
             redirects={"Zaku": 7305}, current={"zaku": 1000, "ms-06f-zaku-ii": 7305}
         )
 
-        assert plan == RedirectPlan(ambiguous=["Zaku"])
+        assert plan == RedirectPlan(ambiguous=("Zaku",))
 
     def test_leaves_out_a_slug_two_pages_claim(self) -> None:
         plan = plan_redirect_slugs(
             redirects={"Gundam": 2586, "GUNDAM": 27439}, current={}
         )
 
-        assert plan == RedirectPlan(ambiguous=["GUNDAM", "Gundam"])
+        assert plan == RedirectPlan(ambiguous=("GUNDAM", "Gundam"))
 
     def test_keeps_a_slug_two_titles_give_the_same_page(self) -> None:
         plan = plan_redirect_slugs(

@@ -17,9 +17,11 @@ page title and never a guess:
 import re
 import unicodedata
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
 from typing import Final
 
+from pydantic import Field
+
+from ingest.value_object import ValueObject
 from models.base.facade import SlugKey
 
 SYMBOLS: Final[Mapping[str, str]] = {
@@ -56,15 +58,14 @@ def slugify(title: str) -> str | None:
     return slug or None
 
 
-@dataclass
-class SlugPlan:
+class SlugPlan(ValueObject, frozen=True):
     """The slugs a load writes, and what it found it could not slug."""
 
-    redirects: dict[str, int] = field(default_factory=dict[str, int])
+    redirects: Mapping[str, int] = Field(default_factory=dict[str, int])
     """Old slugs of renamed rows, to the page ID of their row."""
-    slugs: dict[int, str] = field(default_factory=dict[int, str])
+    slugs: Mapping[int, str] = Field(default_factory=dict[int, str])
     """Every incoming page's slug, by page ID: kept, new or renamed."""
-    unmapped: list[int] = field(default_factory=list[int])
+    unmapped: tuple[int, ...] = ()
     """Pages with no slug to give: the title cannot be spelled, or even
     the suffixed slug is taken. They get no row this load."""
 
@@ -78,18 +79,20 @@ def plan_slugs(titles: Mapping[int, str], existing: Sequence[SlugKey]) -> SlugPl
             pages are not in this load and rows with no page at all;
             their slugs stay taken. A ``Sequence``: it is read twice.
     """
-    plan = SlugPlan()
+    redirects: dict[str, int] = {}
+    slugs: dict[int, str] = {}
+    unmapped: list[int] = []
     current = {key.fandom_page_id: key.slug for key in existing if key.fandom_page_id}
     taken = {key.slug for key in existing}
     moving: list[tuple[int, str]] = []
     for page_id, title in sorted(titles.items()):
         base = slugify(title)
         if base is None:
-            plan.unmapped.append(page_id)
+            unmapped.append(page_id)
             continue
         slug = current.get(page_id)
         if slug in (base, _suffixed(base, page_id)):
-            plan.slugs[page_id] = slug
+            slugs[page_id] = slug
             continue
         moving.append((page_id, base))
     # Every slug a row holds now stays taken for the whole plan, a
@@ -99,23 +102,22 @@ def plan_slugs(titles: Mapping[int, str], existing: Sequence[SlugKey]) -> SlugPl
     for page_id, base in moving:
         slug = base if base not in taken else _suffixed(base, page_id)
         if slug in taken:
-            plan.unmapped.append(page_id)
+            unmapped.append(page_id)
             continue
         taken.add(slug)
-        plan.slugs[page_id] = slug
+        slugs[page_id] = slug
         if (old := current.get(page_id)) is not None:
-            plan.redirects[old] = page_id
-    return plan
+            redirects[old] = page_id
+    return SlugPlan(redirects=redirects, slugs=slugs, unmapped=tuple(unmapped))
 
 
-@dataclass
-class RedirectPlan:
+class RedirectPlan(ValueObject, frozen=True):
     """Old slugs from the wiki's redirect pages, and doubtful ones."""
 
-    ambiguous: list[str] = field(default_factory=list[str])
+    ambiguous: tuple[str, ...] = ()
     """Redirect titles whose slug is a current slug, or is claimed by
     redirects to two different pages."""
-    redirects: dict[str, int] = field(default_factory=dict[str, int])
+    redirects: Mapping[str, int] = Field(default_factory=dict[str, int])
     """Old slugs to the page ID of their row."""
 
 
@@ -133,7 +135,8 @@ def plan_redirect_slugs(
         current: every current slug in the table, by its row's page ID
             (``None`` for a row with no page).
     """
-    plan = RedirectPlan()
+    ambiguous: list[str] = []
+    found: dict[str, int] = {}
     claims: dict[str, set[int]] = {}
     titles: dict[str, list[str]] = {}
     for title, page_id in sorted(redirects.items()):
@@ -144,10 +147,10 @@ def plan_redirect_slugs(
         titles.setdefault(slug, []).append(title)
     for slug, page_ids in sorted(claims.items()):
         if slug in current or len(page_ids) > 1:
-            plan.ambiguous.extend(titles[slug])
+            ambiguous.extend(titles[slug])
             continue
-        plan.redirects[slug] = next(iter(page_ids))
-    return plan
+        found[slug] = next(iter(page_ids))
+    return RedirectPlan(ambiguous=tuple(ambiguous), redirects=found)
 
 
 def _spell(char: str) -> str | None:

@@ -47,7 +47,7 @@ class TestScan:
         assert [unit.page.title for unit in scanned.units] == ["RX-78-2 Gundam"]
         assert [work.page.title for work in scanned.works] == ["Mobile Suit Gundam"]
         assert [invalid.page.title for invalid in scanned.invalid] == ["Sunborn"]
-        assert scanned.invalid[0].error.missing == ("type",)
+        assert scanned.invalid[0].missing == ("type",)
         assert len(scanned.articles) == 6
 
     def test_counts_every_page(self) -> None:

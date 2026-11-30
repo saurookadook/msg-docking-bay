@@ -102,9 +102,22 @@ class TestRX782Gundam:
     def test_reads_its_appearances_with_episodes(self) -> None:
         appearances = unit("RX-78-2 Gundam").appearances
 
-        assert Appearance(1, 43, "Mobile Suit Gundam") in appearances
-        assert Appearance(None, None, "Mobile Suit Gundam I") in appearances
-        assert Appearance(6, None, "Gundam Build Fighters Try") in appearances
+        assert (
+            Appearance(first_episode=1, last_episode=43, title="Mobile Suit Gundam")
+            in appearances
+        )
+        assert (
+            Appearance(
+                first_episode=None, last_episode=None, title="Mobile Suit Gundam I"
+            )
+            in appearances
+        )
+        assert (
+            Appearance(
+                first_episode=6, last_episode=None, title="Gundam Build Fighters Try"
+            )
+            in appearances
+        )
 
     def test_reads_its_parts(self) -> None:
         parts = unit("RX-78-2 Gundam").parts
@@ -222,8 +235,12 @@ class TestOtherUnits:
         )
 
         assert infobox is not None
-        assert infobox.archetypes == (Archetype(Lineage.VARIANT, "MS-09 Dom"),)
-        assert infobox.appearances == (Appearance(24, 43, "Mobile Suit Gundam"),)
+        assert infobox.archetypes == (
+            Archetype(lineage=Lineage.VARIANT, name="MS-09 Dom"),
+        )
+        assert infobox.appearances == (
+            Appearance(first_episode=24, last_episode=43, title="Mobile Suit Gundam"),
+        )
 
     def test_reads_no_episode_from_a_superscript(self) -> None:
         infobox = parse_mobile_weapon(
@@ -232,7 +249,9 @@ class TestOtherUnits:
         )
 
         assert infobox is not None
-        assert infobox.appearances == (Appearance(None, 3, "Mobile Suit Gundam"),)
+        assert infobox.appearances == (
+            Appearance(first_episode=None, last_episode=3, title="Mobile Suit Gundam"),
+        )
 
     def test_has_no_infobox_on_a_part_page(self) -> None:
         assert (
