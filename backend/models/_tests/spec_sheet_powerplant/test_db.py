@@ -11,7 +11,13 @@ from _factories.powerplant.db import PowerplantDBFactory
 from _factories.spec_sheet_powerplant.db import SpecSheetPowerplantDBFactory
 from db.base_db import BaseDB
 from models._tests.integrity import violated_constraint
-from models._tests.spec_sheet_parts import SHEET_ID, row_count, seed_sheet
+from models._tests.spec_sheet_parts import (
+    RANGES_FROM_ZERO,
+    SHEET_ID,
+    invalid_quantities,
+    row_count,
+    seed_sheet,
+)
 from models.powerplant.db import PowerplantDB
 from models.spec_sheet.db import SpecSheetDB
 from models.spec_sheet_powerplant.db import SpecSheetPowerplantDB
@@ -115,13 +121,7 @@ class TestSpecSheetPowerplantDBConstraints:
 
         test_db_session.flush()
 
-    @pytest.mark.parametrize(
-        "overrides",
-        [
-            {"quantity_min": 0, "quantity_max": 2},
-            {"quantity_min": 0, "quantity_max": 1},
-        ],
-    )
+    @pytest.mark.parametrize("overrides", RANGES_FROM_ZERO)
     def test_accepts_a_range_from_zero(
         self, test_db_session: Session, overrides: dict[str, Any]
     ) -> None:
@@ -131,29 +131,7 @@ class TestSpecSheetPowerplantDBConstraints:
         test_db_session.flush()
 
     @pytest.mark.parametrize(
-        "overrides, constraint",
-        [
-            (
-                {"quantity_min": 0},
-                "ck_spec_sheet_powerplants_quantity_min_positive_unless_range",
-            ),
-            (
-                {"quantity_min": 0, "quantity_max": 0},
-                "ck_spec_sheet_powerplants_quantity_min_positive_unless_range",
-            ),
-            (
-                {"quantity_min": -1, "quantity_max": 2},
-                "ck_spec_sheet_powerplants_quantity_min_positive_unless_range",
-            ),
-            (
-                {"quantity_min": 4, "quantity_max": 2},
-                "ck_spec_sheet_powerplants_quantities_in_order",
-            ),
-            (
-                {"quantity_max": 2},
-                "ck_spec_sheet_powerplants_quantity_max_needs_quantity_min",
-            ),
-        ],
+        "overrides, constraint", invalid_quantities("spec_sheet_powerplants")
     )
     def test_rejects_an_invalid_quantity(
         self, test_db_session: Session, overrides: dict[str, Any], constraint: str
