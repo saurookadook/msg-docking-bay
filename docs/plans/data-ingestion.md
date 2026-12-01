@@ -8,7 +8,7 @@
 - [x] PR 2c: `feat(backend): add character, organization and designer tables`
 - [x] PR 3: `feat(ingest): add the ingest service scaffold`
 - [x] PR 4: `feat(ingest): seed mobile suits from a Gundam Wiki dump`
-- [ ] PR 4b: `feat(ingest): seed characters, organizations and designers from the dump`
+- [x] PR 4b: `feat(ingest): seed characters, organizations and designers from the dump`
 - [ ] PR 5: `feat(ingest): sync Gundam Wiki changes through the MediaWiki API`
 - [ ] PR 6: `feat(ingest): ingest works from Wikimedia`
 - [ ] PR 7: `feat(ingest): schedule ingestion and surface attribution`
@@ -47,11 +47,11 @@ tested live. That is why Phase 0 is a verification spike.
   (HTTPX-2, SOUP-1), with an explicit User-Agent and timeout (SOUP-3, HTTPX-3), one module error type
   (HTTPX-4) and no live calls in tests (HTTPX-11, using saved fixtures as in SOUP-14).
 - **Data model**, detailed in [`phase-1-catalog-schema.md`](phase-1-catalog-schema.md):
-  - `mobile_suits` with typed lineage edges (`mobile_suit_relations`).
-  - Per-source, per-configuration `spec_sheets`.
-  - Part entities: armaments, equipment, materials, powerplants.
-  - `characters`, `organizations` and `mechanical_designers`, with appearance junctions.
-  - `continuities`, `works` (with `work_relations`), `sources` and `ingest_runs`.
+  + `mobile_suits` with typed lineage edges (`mobile_suit_relations`).
+  + Per-source, per-configuration `spec_sheets`.
+  + Part entities: armaments, equipment, materials, powerplants.
+  + `characters`, `organizations` and `mechanical_designers`, with appearance junctions.
+  + `continuities`, `works` (with `work_relations`), `sources` and `ingest_runs`.
 
   The tables store facts plus attribution. Copied prose is avoided to limit share-alike obligations, and no images are ingested.
 - **Runtime:** a CLI (`python -m ingest <source> <mode>`), run through an `ingest` Compose service under a
@@ -65,24 +65,29 @@ agent: at each checkpoint the agent stops and reports what changed and how it wa
 suggestions.
 
 ### Phase 0: Verification spike (docs only)
+>
 > **Done** (2026-10-31): see [`ingestion-spike.md`](../research/notes/ingestion-spike.md). The Fandom Terms
 > of Use require written permission for automated access. **Every Fandom API step in this plan is gated
 > on that permission being on file in `docs/research/notes/fandom/`.** Without it, use only manually
 > downloaded dumps.
 
 Branch `docs/add-ingestion-spike-findings`. Run these from a normal network (the research sandbox could not reach any of these hosts).
+
 1. Check gundam.fandom.com `robots.txt` and the Fandom ToS scraping clause. Check `api.php?meta=siteinfo&siprop=rightsinfo` for the license.
 2. Run `action=parse&page=RX-78-2_Gundam&prop=wikitext` to get the infobox template name and its parameters. Sample about 10 suits across timelines.
 3. Check whether a Special:Statistics dump is available and how fresh it is. If none is available, request one through Special:Contact or the wiki's admins and stop. Make no API requests without written permission.
 4. Look up Wikimedia's numeric rate limits for identified clients. Run a Wikidata SPARQL test that counts Gundam works and timelines. Confirm the CC0 license.
 5. Save sample responses as test fixtures for later phases.
+
 - **Checkpoint → commit** `docs(docs): record ingestion verification spike findings` (adds `docs/research/notes/ingestion-spike.md`).
 - **Checkpoint → commit** `docs(docs): record the data ingestion architecture decision` (adds `docs/decisions/0002-data-ingestion.md`, an ADR covering the separate service, sources, claims model and licensing).
 - **PR 1:** `docs(docs): add ingestion spike findings and ADR`.
 
 ### Phase 1: Catalog schema (backend)
+
 **Detailed plan: [`phase-1-catalog-schema.md`](phase-1-catalog-schema.md).** Design review replaced the
 original `mobile_suit` → `suit_version` → `spec_claim` sketch:
+
 - **Mobile suits** are nodes with typed edges (`variant_of`, `developed_from`, `upgrade_of`,
   `alternate_version_of`). Families come from recursive queries, with no graph extension.
 - **Specs** are typed `spec_sheets`, one per suit, source and configuration, in SI units with a
@@ -93,13 +98,15 @@ original `mobile_suit` → `suit_version` → `spec_claim` sketch:
 - **Models live in `backend/models/<entity>/db.py`** (PY-5, SQLA-4), not `backend/db/models/`.
   Each table's migration is committed with its model (ALEM-4).
 - **Three PRs**, and entities and facades wait until Phase 3:
-  - **PR 2a:** foundations, works and provenance.
-  - **PR 2b:** mobile suits, spec sheets and parts.
-  - **PR 2c:** characters, organizations and designers.
+  + **PR 2a:** foundations, works and provenance.
+  + **PR 2b:** mobile suits, spec sheets and parts.
+  + **PR 2c:** characters, organizations and designers.
 
 ### Phase 2: Ingest service scaffold
+
 **Detailed plan: [`phase-2-ingest-service.md`](phase-2-ingest-service.md).** Branch
 `feat/add-ingest-service`. Design review changed three things from the original sketch:
+
 - **Layout:** ingest code lives in one `ingest` package (`ingest/ingest/`) and imports the backend's
   models, constants, config, DB session and logging. The backend's test fixtures and factories are
   reused too.
@@ -115,6 +122,7 @@ original `mobile_suit` → `suit_version` → `spec_claim` sketch:
 - **PR 3:** `feat(ingest): add the ingest service scaffold`.
 
 ### Parallel track: catalog read API
+
 **Detailed plan: [`catalog-read-api.md`](catalog-read-api.md).** Read routes for the catalog, plus the
 generated API contract, so frontend work can start before a real dump is loaded. It needs no dump.
 Four parts touch this plan:
@@ -127,6 +135,7 @@ Four parts touch this plan:
 The rules are folded into 3a and Phase 5 below.
 
 ### Phase 3: Gundam Wiki ingestion (two PRs)
+
 **3a. Seed from the dump.** **Detailed plan for PR 4: [`fandom-dump-seed.md`](fandom-dump-seed.md).**
 Grilling (2026-11-29) changed the points below. Where they disagree with the bullets that follow,
 they win:
@@ -173,18 +182,19 @@ Branch `feat/add-fandom-dump-ingest`. The Fandom Terms of Use require
 written permission for any automated access, `api.php` included (see
 [`ingestion-spike.md`](../research/notes/ingestion-spike.md)). So the seed comes from a dump file
 **downloaded by hand**, and the service makes no requests to Fandom.
-- Before this PR: download `gundam_pages_current.xml.7z` by hand. Email Fandom (support@fandom.com) to
+
+- Before this PR: download `gundam_pages_current.xml.7z` by hand. Email Fandom (<support@fandom.com>) to
   ask for written API permission, and use Special:Contact to request a fresh dump.
 - **The 2025-08-26 dumps cannot be downloaded** (S3 Deep Archive; see
   [`ingestion-spike.md`](../research/notes/ingestion-spike.md#dumps-and-delta-sync)). Until a fresh dump
   arrives, build and test this PR against the **2022-05-04 full-history dump** from the Wayback Machine.
-  It is fine for building the parser and loader, but too old to be the real seed: it has no *Witch from
-  Mercury* or *GQuuuuuuX* pages. That changes three things here:
-  - The dump reader takes the newest `<revision>` of each page, so it works with both `pages_full` and
+  It is fine for building the parser and loader, but too old to be the real seed: it has no _Witch from
+  Mercury_ or _GQuuuuuuX_ pages. That changes three things here:
+  + The dump reader takes the newest `<revision>` of each page, so it works with both `pages_full` and
     `pages_current` files.
-  - The dump is 4.47 GB uncompressed. Decide here whether to extract it to disk first or stream it out
+  + The dump is 4.47 GB uncompressed. Decide here whether to extract it to disk first or stream it out
     of `py7zr`.
-  - The real seed, and the GQuuuuuuX and Witch from Mercury checks under Verification, wait for the
+  + The real seed, and the GQuuuuuuX and Witch from Mercury checks under Verification, wait for the
     fresh dump or for API permission.
 - `ingest/ingest/services/fandom_dump.py` streams a **local** 7z XML file (`py7zr` with
   `xml.etree.iterparse`). It selects ns-0 pages in the `Mobile Weapons` categories that use
@@ -197,7 +207,7 @@ written permission for any automated access, `api.php` included (see
 - A loader does idempotent upserts into the Phase 1 tables (`continuities`, `mobile_suits`,
   `mobile_suit_relations`, `spec_sheets` and the part junctions, appearances, `sources`), using the
   dump's revision ID as the attribution anchor.
-  - *From the catalog read API ([`catalog-read-api.md`](catalog-read-api.md), D2, D4, D5):*
+  + _From the catalog read API ([`catalog-read-api.md`](catalog-read-api.md), D2, D4, D5):_
     - **Write through the existing facades.** The read API's PR B and PR C create the entities and
       facades. PR B also gives its tables `create_or_update`, for its dev seed script. Each is
       guarded by D5's `IS DISTINCT FROM`, so an unchanged row keeps its `updated_at` (SQLA-25).
@@ -220,16 +230,16 @@ written permission for any automated access, `api.php` included (see
       gets `-<fandom_page_id>`, or `-<qid>` for a work with no Fandom page.
     - **Non-ASCII titles.** Titles are ASCII-folded, with a hand-kept symbol map (`∀` → `turn-a`).
       A title that still has an unmapped character goes to the review list, with no guessed slug.
-      *As built in PR 4:* non-ASCII punctuation counts as a word break, not an unmapped
+      _As built in PR 4:_ non-ASCII punctuation counts as a word break, not an unmapped
       character.
     - **`updated_at` changes only with the data.** The upsert's `DO UPDATE` has a `WHERE` that skips
       rows whose values are unchanged. Test it with a no-change re-load.
     - **Cap part notes.** A `note` on a part junction longer than the cap goes to the review list,
       not into the table.
-  - It also reads **character and organization pages**, to fill `characters`, `organizations`, their
+  + It also reads **character and organization pages**, to fill `characters`, `organizations`, their
     appearances, and the pilot and organization links. Their infobox fields are unverified: confirm
     them from the dump.
-  - *From PR C ([`phase-1c-people-and-organization-schema.md`](phase-1c-people-and-organization-schema.md)):*
+  + _From PR C ([`phase-1c-people-and-organization-schema.md`](phase-1c-people-and-organization-schema.md)):_
     - **Appearances come first.** A pilot or organization link for a work needs both sides'
       appearance rows in that work, because of the composite foreign keys. Write the appearances,
       then the links.
@@ -237,42 +247,43 @@ written permission for any automated access, `api.php` included (see
       work, write `work_id` NULL. The `NULLS NOT DISTINCT` keys allow one such row per pair, or per
       pair and role for organizations, but they also allow it next to work-specific rows, so the
       loader keeps the invariant itself:
-      - It gathers all of a pair's links from the dump before writing any of them.
-      - It writes the NULL row only when the pair has no work-specific row. Otherwise it deletes any
+      + It gathers all of a pair's links from the dump before writing any of them.
+      + It writes the NULL row only when the pair has no work-specific row. Otherwise it deletes any
         existing NULL row for the pair, in the same transaction as the specific rows.
-      - Tests: a specific claim loaded before the unknown one, and after it, each leaves only the
+      + Tests: a specific claim loaded before the unknown one, and after it, each leaves only the
         specific row. A no-change re-load leaves the rows as they were.
-      - The read API's "work not recorded" group relies on this
+      + The read API's "work not recorded" group relies on this
         ([`catalog-read-api.md`](catalog-read-api.md), Risks).
     - **Upserts target the unique keys.** `ON CONFLICT` on `mobile_suit_pilots_character_id_mobile_suit_id_work_id_key`
       and on `mobile_suit_organizations_link_key`, which is named by hand (SQLA-3).
     - **Map infobox fields onto the three roles** (`manufacturer`, `operator`, `developer`); a field
       that fits none goes to the review list.
     - **Designers are RESTRICT.** A re-load cannot delete a designer that a suit still cites.
-  - It resolves `[SERIES]` tags through `work_short_names` and names through the dump's redirect
+  + It resolves `[SERIES]` tags through `work_short_names` and names through the dump's redirect
     pages. Anything it cannot resolve goes to a review list, whose table is added in this PR.
-  - It creates `continuity` rows from the distinct `era` values, such as `Universal Century`,
+  + It creates `continuity` rows from the distinct `era` values, such as `Universal Century`,
     `Universal Century (GQ)` and `Ad Stella`.
-  - It is scoped by unit `type`. The in-scope list is decided in this PR.
-  - It records the newest revision timestamp in the dump as the Fandom **sync watermark**, for 3b.
+  + It is scoped by unit `type`. The in-scope list is decided in this PR.
+  + It records the newest revision timestamp in the dump as the Fandom **sync watermark**, for 3b.
 - Checkpoints: `build(deps): add mwparserfromhell and py7zr to ingest` → `feat(ingest): parse Gundam
   Wiki infoboxes into spec claims` → `feat(ingest): load a Gundam Wiki dump into the catalog`.
 - **PR 4:** `feat(ingest): seed mobile suits from a Gundam Wiki dump`.
 - **PR 4b:** `feat(ingest): seed characters, organizations and designers from the dump`.
   **Detailed plan: [`fandom-people-seed.md`](fandom-people-seed.md).** Grilling (2026-11-30)
   changed two things above:
-  - **Links wait for the second pass.** Organizations and characters, each with its
+  + **Links wait for the second pass.** Organizations and characters, each with its
     appearances, commit before any suit. Pilot, organization and designer links are written
     in a suit's second pass, beside its lineage, so every appearance they need exists.
-  - **The one deletion.** When a pair (and role) gains a work-specific link, its work-unknown
+  + **The one deletion.** When a pair (and role) gains a work-specific link, its work-unknown
     row is deleted in the same transaction. It is the only exception to upsert-only.
 
 **3b. API delta sync. Only after Fandom's written permission is on file.** Branch
 `feat/add-fandom-api-sync`.
+
 - Record the permission in `docs/research/notes/fandom/`, and record any conditions it sets.
 - `ingest/ingest/services/fandom_api.py` uses one httpx client (HTTPX-8), serial at about 1 req/s. It reuses
   the 3a parser and loader, and can add SMW `action=ask` for normalized values.
-- **Watermark:** the cursor is the newest *upstream* revision timestamp seen. It is stored per source,
+- **Watermark:** the cursor is the newest _upstream_ revision timestamp seen. It is stored per source,
   separately from local run times. A dump load sets it; it is never set to "now".
 - **Baseline:** run this once when API access is enabled. Compare the current revision IDs of every
   in-scope page against the stored ones (batched `prop=info|revisions`, about 80 calls). Re-fetch pages
@@ -283,7 +294,7 @@ written permission for any automated access, `api.php` included (see
 - **Re-baseline:** if the watermark is older than the wiki's recent-changes retention
   (`$wgRCMaxAge`, 90 days by default; check it at the start of this PR), run the baseline again
   instead of the delta.
-- *From PR 4 (as built):* the sync reuses `scan`'s page types and `loaders/fandom/`, a page at
+- _From PR 4 (as built):_ the sync reuses `scan`'s page types and `loaders/fandom/`, a page at
   a time. A re-fetched page then commits whole, as a dump page does, and the guarded upserts
   leave unchanged rows' `updated_at` alone. A page's review items are replaced with its rows.
 - Without permission, this phase becomes "re-run 3a on each fresh dump" and needs no new code.
@@ -292,13 +303,15 @@ written permission for any automated access, `api.php` included (see
 - **PR 5:** `feat(ingest): sync Gundam Wiki changes through the MediaWiki API`.
 
 ### Phase 4: Wikimedia ingestion
+
 Branch `feat/add-wikimedia-ingest`.
+
 - `ingest/ingest/services/wikidata.py` runs SPARQL against query.wikidata.org to get works and cross-IDs (type, dates, QIDs, ANN/AniList IDs, Fandom article ID `P6262`) into `work`. Continuities come from Phase 3a, not from Wikidata.
-  - *Amended 2026-11-29 (PR 4):* PR 4 already creates works from the Gundam Wiki's Series
+  + _Amended 2026-11-29 (PR 4):_ PR 4 already creates works from the Gundam Wiki's Series
     pages. This phase matches them on `P6262` = `fandom_page_id` and enriches them with QIDs,
     cross-IDs and work relations. It creates only the works that have no Fandom page, with
     slugs suffixed `-<qid>` on a collision.
-  - *From PR 4's review:* plan the slugs with `ingest/ingest/slugs.py`'s `plan_slugs`, over
+  + _From PR 4's review:_ plan the slugs with `ingest/ingest/slugs.py`'s `plan_slugs`, over
     `WorkFacade.get_slug_keys()`, which was named `get_all_slug_keys` before the review.
 - `ingest/ingest/services/wikipedia.py` uses the Action API (EN and JA) for series-level facts and page links only, with no copied prose.
 - A linker matches Fandom suits to works and creates `mobile_suit_appearances` rows from the infobox "first appearance" and "appearances" fields. Matches it cannot resolve go to a review list and are not guessed. It also sets each work's continuity from the `era` of the Fandom suits that appear in it. Works whose suits span several eras go to the review list.
@@ -306,7 +319,9 @@ Branch `feat/add-wikimedia-ingest`.
 - **PR 6:** `feat(ingest): ingest works from Wikimedia`.
 
 ### Phase 5: Operations and attribution
+
 Branch `feat/add-ingest-scheduling`.
+
 - `ingest run-all` runs the steps in order (Wikidata → Fandom dump or delta → link). A schedule is set (e.g. weekly, via a cron Compose service). Each run records counts and errors in `ingest_run`.
 - Attribution: **site-wide only.** Per-record source, license and revision links ship with the catalog read API ([`catalog-read-api.md`](catalog-read-api.md), D6). This phase adds the footer and a license page, with "Gundam Wiki contributors" wording linking to page history, and the copyleft notice for derived text.
 - A runbook, `docs/ingestion.md`, covers how to run it, how to download and request a dump, how to re-seed and how to review conflicts.
@@ -314,6 +329,7 @@ Branch `feat/add-ingest-scheduling`.
 - **PR 7:** `feat(ingest): schedule ingestion and surface attribution`. This can be split into ingest and frontend PRs if it grows.
 
 ### Later (out of scope now)
+
 - **MAHQ:** ask Accidental Pilot for permission first. Check `wp-sitemap.xml` and `/wp-json/`. Write `ingest/ingest/services/mahq.py` as a polite crawler that adds a second `spec_sheets` row per suit (MAHQ as its own source) and flags disagreements for review. The schema already supports a second source.
 - **Gundam Unofficial:** manual spot checks only, unless Mark Simmons gives permission.
 
@@ -321,6 +337,6 @@ Branch `feat/add-ingest-scheduling`.
 
 - **Each PR:** `moon run backend:test` and an `ingest:test` task (pytest in Compose against a fresh Postgres), ruff and pyright strict, and fixture-based parser tests with no network calls (HTTPX-11).
 - **Phase 1:** run `moon run backend:migrate` on a clean database, then confirm in `psql` that the migration upgrades and downgrades cleanly.
-- **Phase 3a:** load the real dump locally (`docker compose --profile ingest run --rm ingest fandom seed <path>`). Spot-check RX-78-2, RX-78-02 and RX-78F00 as separate versions, each with its spec claims and source revision. Re-run the load and confirm no duplicate rows (idempotency). Then, on the fresh dump only (the 2022-05-04 copy predates both series), confirm that *Witch from Mercury* and *GQuuuuuuX* suits load with their spec sheets, and that the `Ad Stella` and `Universal Century (GQ)` continuities exist.
+- **Phase 3a:** load the real dump locally (`docker compose --profile ingest run --rm ingest fandom seed <path>`). Spot-check RX-78-2, RX-78-02 and RX-78F00 as separate versions, each with its spec claims and source revision. Re-run the load and confirm no duplicate rows (idempotency). Then, on the fresh dump only (the 2022-05-04 copy predates both series), confirm that _Witch from Mercury_ and _GQuuuuuuX_ suits load with their spec sheets, and that the `Ad Stella` and `Universal Century (GQ)` continuities exist.
 - **Phase 3b/4:** run the delta sync twice and confirm the second run is a no-op. Confirm that works such as GQuuuuuuX and Witch from Mercury exist with QIDs and are linked to their suits.
 - **Phase 5:** run `run-all` end to end, then inspect `ingest_run`. Confirm the footer and license page render, and that the per-record source fields from the read API still match the loaded revisions.
