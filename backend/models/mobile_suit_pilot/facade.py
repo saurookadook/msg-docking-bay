@@ -111,3 +111,35 @@ class MobileSuitPilotFacade(BaseFacade):
             conflict_columns=["character_id", "mobile_suit_id", "work_id"],
         )
         return MobileSuitPilotEntity.model_validate(pilot)
+
+    def create_or_update_unknown_work(
+        self, *, payload: Mapping[str, Any]
+    ) -> MobileSuitPilotEntity | None:
+        """Upsert a pair's "work unknown" link, unless a work is known.
+
+        A pair is either work-unknown or work-specific, never both, so
+        when it already has a work-specific link this writes nothing
+        and returns ``None``. The payload holds no ``work_id``.
+        """
+        if self._has_known_work(
+            MobileSuitPilotDB.work_id,
+            MobileSuitPilotDB.character_id == payload["character_id"],
+            MobileSuitPilotDB.mobile_suit_id == payload["mobile_suit_id"],
+        ):
+            return None
+        return self.create_or_update(payload={**payload, "work_id": None})
+
+    def delete_unknown_work(
+        self, *, character_id: uuid.UUID, mobile_suit_id: uuid.UUID
+    ) -> int:
+        """Delete a pair's "work unknown" link; return how many went.
+
+        A loader that writes a work-specific link calls this in the
+        same transaction, so the pair is never both.
+        """
+        return self._delete_unknown_work(
+            MobileSuitPilotDB,
+            MobileSuitPilotDB.work_id,
+            MobileSuitPilotDB.character_id == character_id,
+            MobileSuitPilotDB.mobile_suit_id == mobile_suit_id,
+        )

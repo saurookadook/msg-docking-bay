@@ -4,7 +4,7 @@ from datetime import date, datetime
 
 import pytest
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from _factories.continuity.db import ContinuityDBFactory
@@ -466,6 +466,51 @@ class TestOrganizationFacadeWrites:
         )
 
         assert redirect.organization_id == EF_ID
+
+
+class TestOrganizationFacadeLineage:
+    def test_get_lineage_ids(self, test_db_session: Session) -> None:
+        OrganizationDBFactory(id=EF_ID, slug="earth-federation")
+        test_db_session.flush()
+        OrganizationDBFactory(id=TITANS_ID, parent_organization_id=EF_ID, slug="titans")
+        test_db_session.flush()
+        OrganizationDBFactory(
+            id=LONDO_BELL_ID, parent_organization_id=TITANS_ID, slug="londo-bell"
+        )
+        OrganizationDBFactory(id=ZEONIC_ID, slug="zeonic")
+        test_db_session.commit()
+
+        lineage = OrganizationFacade(db_session=test_db_session).get_lineage_ids(
+            LONDO_BELL_ID
+        )
+
+        assert lineage == {LONDO_BELL_ID, TITANS_ID, EF_ID}
+
+    def test_get_lineage_ids_ends_a_loop(self, test_db_session: Session) -> None:
+        OrganizationDBFactory(id=EF_ID, slug="earth-federation")
+        OrganizationDBFactory(id=TITANS_ID, slug="titans")
+        test_db_session.flush()
+        test_db_session.execute(
+            update(OrganizationDB)
+            .where(OrganizationDB.id == EF_ID)
+            .values(parent_organization_id=TITANS_ID)
+        )
+        test_db_session.execute(
+            update(OrganizationDB)
+            .where(OrganizationDB.id == TITANS_ID)
+            .values(parent_organization_id=EF_ID)
+        )
+        test_db_session.commit()
+
+        lineage = OrganizationFacade(db_session=test_db_session).get_lineage_ids(EF_ID)
+
+        assert lineage == {EF_ID, TITANS_ID}
+
+    def test_get_lineage_ids_no_result(self, test_db_session: Session) -> None:
+        assert (
+            OrganizationFacade(db_session=test_db_session).get_lineage_ids(EF_ID)
+            == set()
+        )
 
 
 class TestOrganizationCardEntity:

@@ -1,27 +1,49 @@
 """What every step of a load shares: its session, counts and IDs."""
 
 import logging
+import uuid
 from collections import Counter
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import TYPE_CHECKING, Final, NotRequired, Protocol, TypedDict
 
 from constants.catalog import IngestReviewReason, SourceKind
 from ingest.runs import RunStats, summarize_error
 from ingest.slugs import SlugPlan, slugify
+from models.base.facade import SlugKey
 from models.ingest_review_item.facade import IngestReviewItemFacade
 
 if TYPE_CHECKING:
-    import uuid
     from collections.abc import Iterable, Iterator
     from datetime import datetime
 
     from sqlalchemy.orm import Session
 
     from ingest.loaders.fandom_pages import PageMeta, ScannedDump
+    from ingest.parsers.fandom_infobox import Appearance
 
 logger = logging.getLogger(__name__)
 
 KIND: Final = SourceKind.FANDOM_PAGE
+
+
+class PageKind(StrEnum):
+    """What a loaded page is, by the infobox it opens with."""
+
+    UNIT = "unit"
+    WORK = "work"
+    ORGANIZATION = "organization"
+    CHARACTER = "character"
+
+
+GONE_LABELS: Final[Mapping[PageKind, str]] = {
+    PageKind.UNIT: "suits",
+    PageKind.WORK: "works",
+    PageKind.ORGANIZATION: "organizations",
+    PageKind.CHARACTER: "characters",
+}
+"""What each kind's rows are called in the gone counts, in order."""
 
 
 class ReviewItem(TypedDict):
@@ -39,18 +61,41 @@ class ReviewItem(TypedDict):
 class LoadReport:
     """What a load found, beyond the run's counts."""
 
-    gone_suits: int = 0
-    """Suits with a page ID that no unit page in this dump has."""
-    gone_works: int = 0
+    gone: Counter[PageKind] = field(default_factory=Counter[PageKind])
+    """Each kind's rows with a page ID no page of the kind in this
+    dump has: kept, and counted."""
     review_items: Counter[IngestReviewReason] = field(
         default_factory=Counter[IngestReviewReason]
     )
     """The review items written, by reason."""
 
+    def gone_counts(self) -> dict[str, int]:
+        """Return the gone counts by label, in ``GONE_LABELS`` order."""
+        return {label: self.gone[kind] for kind, label in GONE_LABELS.items()}
 
-class _Paged(Protocol):
+
+@dataclass(frozen=True)
+class KindSlugs:
+    """One page kind's slugs: the plan, the stored rows, old slugs."""
+
+    plan: SlugPlan
+    keys: Sequence[SlugKey]
+    """The kind's stored rows, read before the load wrote any."""
+    redirects: Mapping[int, Sequence[str]]
+    """Each page's old slugs (decision 7)."""
+
+    def row_ids(self) -> dict[int, uuid.UUID]:
+        """Return each stored row's ID, by its page ID."""
+        return {key.fandom_page_id: key.id for key in self.keys if key.fandom_page_id}
+
+
+class Paged(Protocol):
+    """A page of any kind the scan sorted."""
+
     @property
-    def page(self) -> PageMeta: ...
+    def page(self) -> PageMeta:
+        """The page's identity."""
+        ...
 
 
 class LoadContext:
@@ -80,6 +125,23 @@ class LoadContext:
         self.continuity_ids: dict[str, uuid.UUID] = {}
         self.work_ids: dict[int, uuid.UUID] = {}
         self.suit_ids: dict[int, uuid.UUID] = {}
+        self.character_ids: dict[int, uuid.UUID] = {}
+        self.organization_ids: dict[int, uuid.UUID] = {}
+        self.designer_ids: dict[str, uuid.UUID] = {}
+        """Each written designer, by ``designer_key``."""
+        self.committed_appearances: set[tuple[uuid.UUID, uuid.UUID]] = set()
+        """Each committed appearance this load, as (row ID, work ID):
+        a suit's, a character's or an organization's. A link in a work
+        needs both of its sides here (decision 11)."""
+        self.page_kinds: dict[int, PageKind] = {
+            **{work.page.page_id: PageKind.WORK for work in scanned.works},
+            **dict.fromkeys(scanned.unit_page_ids, PageKind.UNIT),
+            **{page.page.page_id: PageKind.CHARACTER for page in scanned.characters},
+            **{
+                page.page.page_id: PageKind.ORGANIZATION
+                for page in scanned.organizations
+            },
+        }
         self._reviews: IngestReviewItemFacade = IngestReviewItemFacade(
             db_session=session
         )
@@ -96,6 +158,52 @@ class LoadContext:
         """Return the written suit a title is, or redirects to."""
         return self._row_id(title, self.suit_ids)
 
+    def page_of_kind(
+        self,
+        name: str,
+        kind: PageKind,
+        *,
+        field_name: str,
+        items: list[ReviewItem],
+    ) -> int | None:
+        """Return the page a name reaches, when it is a ``kind`` page.
+
+        Otherwise list the name in ``items``: ``unresolved_name`` for a
+        name with no page, ``unexpected_kind`` for another kind's page.
+        """
+        ref = self.scanned.resolve(name)
+        if ref is None:
+            reason = IngestReviewReason.UNRESOLVED_NAME
+        elif self.page_kinds.get(ref.page_id) is not kind:
+            reason = IngestReviewReason.UNEXPECTED_KIND
+        else:
+            return ref.page_id
+        items.append(item(reason, field_name=field_name, value=name))
+        return None
+
+    def appearance_work_ids(
+        self, appearances: Iterable[Appearance], items: list[ReviewItem]
+    ) -> list[uuid.UUID]:
+        """Return the works a page's ``series`` names, each once.
+
+        A series that resolves to no written work is listed in
+        ``items`` (decision 5).
+        """
+        found: dict[uuid.UUID, None] = {}
+        for appearance in appearances:
+            work_id = self.work_id(appearance.title)
+            if work_id is None:
+                items.append(
+                    item(
+                        IngestReviewReason.UNRESOLVED_NAME,
+                        field_name="series",
+                        value=appearance.title,
+                    )
+                )
+                continue
+            found[work_id] = None
+        return list(found)
+
     def replace_items(self, page: PageMeta | None, items: Iterable[ReviewItem]) -> None:
         """Replace a page's review items; ``None`` for site-wide ones.
 
@@ -110,7 +218,7 @@ class LoadContext:
         )
         self.report.review_items.update(row.reason for row in written)
 
-    def slugged[P: _Paged](
+    def slugged[P: Paged](
         self, pages: Iterable[P], plan: SlugPlan
     ) -> Iterator[tuple[P, str]]:
         """Yield each page with its planned slug.

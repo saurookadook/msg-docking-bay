@@ -4,17 +4,29 @@ import logging
 from typing import TYPE_CHECKING
 
 from constants.catalog import IngestReviewReason
-from ingest.loaders.fandom.context import LoadContext, LoadReport, item
+from ingest.loaders.fandom.characters import write_characters
+from ingest.loaders.fandom.context import (
+    KindSlugs,
+    LoadContext,
+    LoadReport,
+    Paged,
+    PageKind,
+    item,
+)
+from ingest.loaders.fandom.designers import write_designers
+from ingest.loaders.fandom.organizations import write_organizations
 from ingest.loaders.fandom.parts import PartWriter
 from ingest.loaders.fandom.shared import write_continuities, write_sources
 from ingest.loaders.fandom.suits import SuitWriter
 from ingest.loaders.fandom.works import list_duplicate_short_names, write_works
 from ingest.slugs import SlugPlan, plan_redirect_slugs, plan_slugs
+from models.character.facade import CharacterFacade
 from models.mobile_suit.facade import MobileSuitFacade
+from models.organization.facade import OrganizationFacade
 from models.work.facade import WorkFacade
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
     from datetime import datetime
 
     from sqlalchemy.orm import Session
@@ -44,32 +56,49 @@ def load_dump(
     write_continuities(context)
     parts = PartWriter(context)
     parts.write_parts()
-    work_keys = WorkFacade(db_session=session).get_slug_keys()
-    suit_keys = MobileSuitFacade(db_session=session).get_slug_keys()
-    work_plan = plan_slugs(
-        {work.page.page_id: work.page.title for work in scanned.works}, work_keys
+    write_designers(context)
+    works = _plan_kind(
+        context, scanned.works, WorkFacade(db_session=session).get_slug_keys()
     )
-    suit_plan = plan_slugs(
-        {unit.page.page_id: unit.page.title for unit in scanned.units}, suit_keys
+    suits = _plan_kind(
+        context, scanned.units, MobileSuitFacade(db_session=session).get_slug_keys()
     )
-    work_redirects = _old_slugs(context, plan=work_plan, keys=work_keys)
-    suit_redirects = _old_slugs(context, plan=suit_plan, keys=suit_keys)
+    organizations = _plan_kind(
+        context,
+        scanned.organizations,
+        OrganizationFacade(db_session=session).get_slug_keys(),
+    )
+    characters = _plan_kind(
+        context, scanned.characters, CharacterFacade(db_session=session).get_slug_keys()
+    )
     duplicates = list_duplicate_short_names(context)
     context.replace_items(None, context.site_items)
     session.commit()
     _list_invalid_pages(context)
-    write_works(
+    write_works(context, slugs=works, duplicates=duplicates)
+    write_organizations(context, slugs=organizations)
+    write_characters(context, slugs=characters)
+    SuitWriter(context, parts=parts).write_suits(slugs=suits)
+    _count_gone(
         context,
-        plan=work_plan,
-        keys=work_keys,
-        redirects=work_redirects,
-        duplicates=duplicates,
+        {
+            PageKind.UNIT: (suits, scanned.units),
+            PageKind.WORK: (works, scanned.works),
+            PageKind.ORGANIZATION: (organizations, scanned.organizations),
+            PageKind.CHARACTER: (characters, scanned.characters),
+        },
     )
-    SuitWriter(context, parts=parts).write_suits(
-        plan=suit_plan, keys=suit_keys, redirects=suit_redirects
-    )
-    _count_gone(context, work_keys=work_keys, suit_keys=suit_keys)
     return context.report
+
+
+def _plan_kind(
+    context: LoadContext, pages: Sequence[Paged], keys: Sequence[SlugKey]
+) -> KindSlugs:
+    """Plan one page kind's slugs against its stored rows' keys."""
+    plan = plan_slugs({paged.page.page_id: paged.page.title for paged in pages}, keys)
+    return KindSlugs(
+        plan=plan, keys=keys, redirects=_old_slugs(context, plan=plan, keys=keys)
+    )
 
 
 def _old_slugs(
@@ -131,27 +160,22 @@ def _list_invalid_pages(context: LoadContext) -> None:
 
 def _count_gone(
     context: LoadContext,
-    *,
-    work_keys: Sequence[SlugKey],
-    suit_keys: Sequence[SlugKey],
+    kinds: Mapping[PageKind, tuple[KindSlugs, Sequence[Paged]]],
 ) -> None:
-    """Count the rows whose pages the dump lacks; they are kept."""
-    report, scanned = context.report, context.scanned
-    loaded_works = {work.page.page_id for work in scanned.works}
-    loaded_units = {unit.page.page_id for unit in scanned.units}
-    report.gone_works = sum(
-        1
-        for key in work_keys
-        if key.fandom_page_id and key.fandom_page_id not in loaded_works
-    )
-    report.gone_suits = sum(
-        1
-        for key in suit_keys
-        if key.fandom_page_id and key.fandom_page_id not in loaded_units
-    )
-    if report.gone_works or report.gone_suits:
+    """Count each kind's rows whose pages the dump lacks; all kept."""
+    report = context.report
+    for kind, (slugs, pages) in kinds.items():
+        loaded = {paged.page.page_id for paged in pages}
+        gone = sum(
+            1
+            for key in slugs.keys
+            if key.fandom_page_id and key.fandom_page_id not in loaded
+        )
+        if gone:
+            report.gone[kind] = gone
+    if report.gone.total():
         logger.info(
-            "Kept rows whose pages the dump lacks: works=%s suits=%s",
-            report.gone_works,
-            report.gone_suits,
+            "Kept rows whose pages the dump lacks: suits='%s' works='%s' "
+            "organizations='%s' characters='%s'",
+            *report.gone_counts().values(),
         )

@@ -116,7 +116,7 @@ class TestFandomSeed:
     def seeded(
         self, tmp_path: Path, run_sessions: SessionFactory, saved_xml: str
     ) -> int:
-        """Seed from the 23 saved pages; return the exit status."""
+        """Seed from the 39 saved pages; return the exit status."""
         dump = pack_dump(tmp_path, saved_xml, modified_at=DUMP_MADE_AT)
         return main(["fandom", "seed", str(dump)], session_factory=run_sessions)
 
@@ -126,19 +126,20 @@ class TestFandomSeed:
         assert seeded == 0
         assert (run.status, run.pages_seen, run.error_count) == (
             IngestRunStatus.SUCCEEDED,
-            23,
+            39,
             0,
         )
         assert run.watermark_at == NEWEST_SAVED_REVISION
 
     def test_seeds_the_catalog(self, test_db_session: Session, seeded: int) -> None:
-        """11 of the 23 saved pages are units of a type in scope.
+        """12 of the 39 saved pages are units of a type in scope.
 
-        The rest are a fighter and a ship, three works, four parts, two
-        redirects and a template.
+        The rest are a fighter and a ship, four works, four parts, three
+        redirects, a template, seven characters, five organizations and
+        a designer.
         """
         assert (
-            test_db_session.scalar(select(func.count()).select_from(MobileSuitDB)) == 11
+            test_db_session.scalar(select(func.count()).select_from(MobileSuitDB)) == 12
         )
 
     def test_prints_its_counts(
@@ -148,7 +149,7 @@ class TestFandomSeed:
         out = capsys.readouterr().out
         assert "Pages seen" in out
         assert "unresolved_name" in out
-        assert "0 suits, 0 works" in out
+        assert "0 suits, 0 works, 0 organizations, 0 characters" in out
 
     def test_exits_1_for_a_missing_dump(
         self,

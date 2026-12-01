@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Any
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -90,6 +90,31 @@ class TestIngestReviewItemDB:
             )
 
         test_db_session.flush()
+
+    def test_the_reason_type_holds_every_reason(self, test_db_session: Session) -> None:
+        labels = test_db_session.scalars(
+            text("SELECT unnest(enum_range(NULL::ingest_review_reason))::text")
+        ).all()
+
+        assert labels == [reason.value for reason in IngestReviewReason]
+
+    @pytest.mark.parametrize(
+        "reason",
+        [
+            IngestReviewReason.UNEXPECTED_KIND,
+            IngestReviewReason.MISSING_APPEARANCE,
+            IngestReviewReason.PARENT_CYCLE,
+        ],
+    )
+    def test_stores_a_people_link_reason(
+        self, test_db_session: Session, reason: IngestReviewReason
+    ) -> None:
+        IngestReviewItemDBFactory(reason=reason)
+        test_db_session.flush()
+
+        stored = test_db_session.scalars(select(IngestReviewItemDB.reason)).one()
+
+        assert stored is reason
 
     def test_allows_one_value_for_two_reasons(self, test_db_session: Session) -> None:
         IngestReviewItemDBFactory(reason=IngestReviewReason.UNRESOLVED_NAME)

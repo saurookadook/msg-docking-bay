@@ -8,11 +8,9 @@ from ingest.loaders.fandom.context import LoadContext, item
 from models.work.facade import WorkFacade
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
     from collections.abc import Set as AbstractSet
 
-    from ingest.slugs import SlugPlan
-    from models.base.facade import SlugKey
+    from ingest.loaders.fandom.context import KindSlugs
 
 
 def list_duplicate_short_names(context: LoadContext) -> set[str]:
@@ -37,9 +35,7 @@ def list_duplicate_short_names(context: LoadContext) -> set[str]:
 def write_works(
     context: LoadContext,
     *,
-    plan: SlugPlan,
-    keys: Sequence[SlugKey],
-    redirects: Mapping[int, Sequence[str]],
+    slugs: KindSlugs,
     duplicates: AbstractSet[str],
 ) -> None:
     """Write each work page with its short name and old slugs.
@@ -48,10 +44,8 @@ def write_works(
     listed (decision 16).
     """
     works = WorkFacade(db_session=context.session)
-    context.work_ids = {
-        key.fandom_page_id: key.id for key in keys if key.fandom_page_id
-    }
-    for work, slug in context.slugged(context.scanned.works, plan):
+    context.work_ids = slugs.row_ids()
+    for work, slug in context.slugged(context.scanned.works, slugs.plan):
         page, infobox = work.page, work.infobox
         try:
             row = works.create_or_update_by_page_id(
@@ -73,7 +67,7 @@ def write_works(
                     payload={"short_name": infobox.short_name, "work_id": row.id}
                 )
                 context.stats.rows_written += 1
-            for old_slug in redirects.get(page.page_id, ()):
+            for old_slug in slugs.redirects.get(page.page_id, ()):
                 works.create_or_update_slug_redirect(
                     payload={"old_slug": old_slug, "work_id": row.id}
                 )

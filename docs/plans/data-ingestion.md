@@ -157,8 +157,7 @@ built, "Review fixes". PR 4b builds on them:
   `load.py`. Parsed values are frozen Pydantic models on `ingest/ingest/value_object.py`'s
   `ValueObject` (PYD-10).
 - **A page commits whole.** A unit page's first pass writes the suit with everything that
-  hangs from it. Only lineage, which can name any suit, waits for a second pass. PR 4b's
-  appearances and links belong in the first pass of their own page.
+  hangs from it. Only lineage, which can name any suit, waits for a second pass.
 - **Review items** are `ReviewItem` TypedDicts whose `value` is the offending text alone. The
   key includes `page_title`, so a site-wide item can name what it is about. The facade refuses
   any other key.
@@ -260,6 +259,13 @@ written permission for any automated access, `api.php` included (see
   Wiki infoboxes into spec claims` → `feat(ingest): load a Gundam Wiki dump into the catalog`.
 - **PR 4:** `feat(ingest): seed mobile suits from a Gundam Wiki dump`.
 - **PR 4b:** `feat(ingest): seed characters, organizations and designers from the dump`.
+  **Detailed plan: [`fandom-people-seed.md`](fandom-people-seed.md).** Grilling (2026-11-30)
+  changed two things above:
+  - **Links wait for the second pass.** Organizations and characters, each with its
+    appearances, commit before any suit. Pilot, organization and designer links are written
+    in a suit's second pass, beside its lineage, so every appearance they need exists.
+  - **The one deletion.** When a pair (and role) gains a work-specific link, its work-unknown
+    row is deleted in the same transaction. It is the only exception to upsert-only.
 
 **3b. API delta sync. Only after Fandom's written permission is on file.** Branch
 `feat/add-fandom-api-sync`.

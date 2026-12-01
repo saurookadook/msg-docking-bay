@@ -88,4 +88,6 @@ def _print(stats: RunStats, report: LoadReport) -> None:
 
 
 def _gone_counts(report: LoadReport) -> str:
-    return f"{report.gone_suits} suits, {report.gone_works} works"
+    return ", ".join(
+        f"{count} {label}" for label, count in report.gone_counts().items()
+    )

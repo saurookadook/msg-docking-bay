@@ -7,7 +7,7 @@ from typing import Any, Final
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import contains_eager, joinedload
 
-from models.base.facade import BaseFacade, SlugColumns
+from models.base.facade import BaseFacade, SlugColumns, SlugKey
 from models.base.page import Page
 from models.character.db import CharacterDB
 from models.character.detail import CharacterDetailEntity
@@ -126,6 +126,26 @@ class CharacterFacade(BaseFacade):
             CharacterDB, payload=payload, conflict_columns=["slug"]
         )
         return CharacterEntity.model_validate(character)
+
+    def create_or_update_by_page_id(
+        self, *, payload: Mapping[str, Any]
+    ) -> CharacterEntity:
+        """Upsert on the Gundam Wiki page ID (D2, SQLA-25).
+
+        A renamed page updates its row in place, slug and all.
+
+        Raises:
+            ValueError: The payload has no ``fandom_page_id``, or a
+                key that is not a column (SQLA-26).
+        """
+        row = self._upsert_by_page_id(CharacterDB, payload=payload)
+        return CharacterEntity.model_validate(row)
+
+    def get_slug_keys(self) -> list[SlugKey]:
+        """Return each row's ID, page ID and slug, by slug (D2)."""
+        return self._get_slug_keys(
+            CharacterDB.id, CharacterDB.fandom_page_id, CharacterDB.slug
+        )
 
     def create_or_update_appearance(
         self, *, payload: Mapping[str, Any]

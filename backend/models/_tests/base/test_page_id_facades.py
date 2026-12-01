@@ -1,6 +1,6 @@
 """The page-ID upserts and slug keys every loaded entity's facade has.
 
-One table of cases rather than six copies: each facade forwards to the
+One table of cases rather than nine copies: each facade forwards to the
 same ``BaseFacade`` helpers, so the cases check the wiring per entity.
 """
 
@@ -14,17 +14,23 @@ import pytest
 from sqlalchemy.orm import Session
 
 from _factories.armament.db import ArmamentDBFactory
+from _factories.character.db import CharacterDBFactory
 from _factories.equipment.db import EquipmentDBFactory
 from _factories.material.db import MaterialDBFactory
+from _factories.mechanical_designer.db import MechanicalDesignerDBFactory
 from _factories.mobile_suit.db import MobileSuitDBFactory
+from _factories.organization.db import OrganizationDBFactory
 from _factories.powerplant.db import PowerplantDBFactory
 from _factories.work.db import WorkDBFactory
 from constants.catalog import UnitType, WorkType
 from models.armament.facade import ArmamentFacade
 from models.base.facade import SlugKey
+from models.character.facade import CharacterFacade
 from models.equipment.facade import EquipmentFacade
 from models.material.facade import MaterialFacade
+from models.mechanical_designer.facade import MechanicalDesignerFacade
 from models.mobile_suit.facade import MobileSuitFacade
+from models.organization.facade import OrganizationFacade
 from models.powerplant.facade import PowerplantFacade
 from models.work.facade import WorkFacade
 
@@ -41,7 +47,7 @@ class Written(Protocol):
 
 
 class PageIdFacade(Protocol):
-    """The two methods under test, on any of the six facades."""
+    """The two methods under test, on any of the nine facades."""
 
     def create_or_update_by_page_id(self, *, payload: Mapping[str, Any]) -> Written: ...
     def get_slug_keys(self) -> list[SlugKey]: ...
@@ -61,7 +67,8 @@ class Case:
         return {**dict.fromkeys(self.named, name), **self.fixed}
 
 
-PART_NAMED: Final = ("fandom_page_title", "name")
+PAGE_NAMED: Final = ("fandom_page_title", "name")
+"""Parts, people and organizations keep their page's title too."""
 
 CASES: dict[str, Case] = {
     "mobile suit": Case(
@@ -70,10 +77,15 @@ CASES: dict[str, Case] = {
     "work": Case(
         WorkFacade, WorkDBFactory, ("title",), {"work_type": WorkType.TV_SERIES}
     ),
-    "armament": Case(ArmamentFacade, ArmamentDBFactory, PART_NAMED),
-    "equipment": Case(EquipmentFacade, EquipmentDBFactory, PART_NAMED),
-    "material": Case(MaterialFacade, MaterialDBFactory, PART_NAMED),
-    "powerplant": Case(PowerplantFacade, PowerplantDBFactory, PART_NAMED),
+    "armament": Case(ArmamentFacade, ArmamentDBFactory, PAGE_NAMED),
+    "equipment": Case(EquipmentFacade, EquipmentDBFactory, PAGE_NAMED),
+    "material": Case(MaterialFacade, MaterialDBFactory, PAGE_NAMED),
+    "powerplant": Case(PowerplantFacade, PowerplantDBFactory, PAGE_NAMED),
+    "character": Case(CharacterFacade, CharacterDBFactory, PAGE_NAMED),
+    "organization": Case(OrganizationFacade, OrganizationDBFactory, PAGE_NAMED),
+    "mechanical designer": Case(
+        MechanicalDesignerFacade, MechanicalDesignerDBFactory, PAGE_NAMED
+    ),
 }
 
 
