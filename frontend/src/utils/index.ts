@@ -6,6 +6,7 @@ export * from './joinParts';
 export * from './lineup';
 export * from './listSearch';
 export * from './logger';
+export * from './modeStorage';
 export * from './safeFetch';
 export * from './safeParseJSON';
 export * from './shiftStorage';

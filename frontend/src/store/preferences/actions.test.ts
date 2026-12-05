@@ -1,11 +1,52 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { SHIFT_LS_KEY } from '@/constants';
-import { SET_SHIFT } from '@/store/actionTypes';
+import { MODE_LS_KEY, SHIFT_LS_KEY } from '@/constants';
+import { SET_MODE, SET_SHIFT } from '@/store/actionTypes';
 
-import { hydrateShift, setShift } from './actions';
+import { hydrateMode, hydrateShift, setMode, setShift } from './actions';
 
 describe('preferences actions', () => {
+  describe('setMode', () => {
+    it('stores and dispatches the mode', () => {
+      const dispatch = vi.fn();
+
+      setMode({ dispatch, mode: 'hangar' });
+
+      expect(localStorage.getItem(MODE_LS_KEY)).toBe('"hangar"');
+      expect(dispatch).toHaveBeenCalledWith({
+        type: SET_MODE,
+        payload: { preferences: { mode: 'hangar' } },
+      });
+    });
+  });
+
+  describe('hydrateMode', () => {
+    it('dispatches the stored mode without writing storage', () => {
+      localStorage.setItem(MODE_LS_KEY, JSON.stringify('hangar'));
+      const setItem = vi.spyOn(Storage.prototype, 'setItem');
+      const dispatch = vi.fn();
+
+      hydrateMode({ dispatch });
+
+      expect(setItem).not.toHaveBeenCalled();
+      expect(dispatch).toHaveBeenCalledWith({
+        type: SET_MODE,
+        payload: { preferences: { mode: 'hangar' } },
+      });
+    });
+
+    it('dispatches wiki when no mode is stored', () => {
+      const dispatch = vi.fn();
+
+      hydrateMode({ dispatch });
+
+      expect(dispatch).toHaveBeenCalledWith({
+        type: SET_MODE,
+        payload: { preferences: { mode: 'wiki' } },
+      });
+    });
+  });
+
   describe('setShift', () => {
     it('applies, stores and dispatches the shift', () => {
       const dispatch = vi.fn();

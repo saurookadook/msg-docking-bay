@@ -1,9 +1,12 @@
-import type { ENTITY_KINDS, SHIFTS } from '@/constants';
+import type { ENTITY_KINDS, MODES, SHIFTS } from '@/constants';
 
 export type Nullable<T> = T | null;
 
 /** @description A deck shift, which picks the color scheme (`SHIFTS`). */
 export type Shift = (typeof SHIFTS)[number];
+
+/** @description A deck mode, which picks the wiki or hangar view (`MODES`). */
+export type Mode = (typeof MODES)[number];
 
 /** @description A kind of catalog entity that has its own pages (`ENTITY_KINDS`). */
 export type EntityKind = keyof typeof ENTITY_KINDS;

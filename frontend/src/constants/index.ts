@@ -50,6 +50,15 @@ export const SHIFT_LS_KEY = 'msgdb.shift';
  */
 export const SHIFTS = ['auto', 'day', 'night'] as const;
 
+/** @description The `localStorage` key holding the chosen mode, as a JSON string. */
+export const MODE_LS_KEY = 'msgdb.mode';
+
+/**
+ * @description Every mode the deck can show: `wiki` is the page view and `hangar` the
+ * three.js scene.
+ */
+export const MODES = ['wiki', 'hangar'] as const;
+
 /**
  * @description Every catalog entity kind with its own pages, in deck (nav) order, with
  * what each part of the app needs to know about it.
