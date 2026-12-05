@@ -2,6 +2,7 @@ export * from './citationNumbers';
 export * from './continuityLabel';
 export * from './entityPath';
 export * from './formatRange';
+export * from './hangarGate';
 export * from './joinParts';
 export * from './lineup';
 export * from './listSearch';

@@ -1,4 +1,4 @@
-import type { ENTITY_KINDS, MODES, SHIFTS } from '@/constants';
+import type { ENTITY_KINDS, HANGAR_GATE_MESSAGES, MODES, SHIFTS } from '@/constants';
 
 export type Nullable<T> = T | null;
 
@@ -7,6 +7,12 @@ export type Shift = (typeof SHIFTS)[number];
 
 /** @description A deck mode, which picks the wiki or hangar view (`MODES`). */
 export type Mode = (typeof MODES)[number];
+
+/**
+ * @description Why the hangar is shut (`HANGAR_GATE_MESSAGES`): the browser has no
+ * WebGL2, or the visitor prefers reduced motion.
+ */
+export type HangarGateReason = keyof typeof HANGAR_GATE_MESSAGES;
 
 /** @description A kind of catalog entity that has its own pages (`ENTITY_KINDS`). */
 export type EntityKind = keyof typeof ENTITY_KINDS;

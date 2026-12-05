@@ -1,9 +1,14 @@
-import { use, useEffect } from 'react';
+import { use, useEffect, useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'react-router';
 
 import type { FilterBarChip } from '@/components';
-import type { Nullable } from '@/types';
-import { listSearch } from '@/utils';
+import type { HangarGateReason, Nullable } from '@/types';
+import {
+  isWebGL2Supported,
+  listSearch,
+  prefersReducedMotion,
+  subscribeToReducedMotion,
+} from '@/utils';
 
 import {
   createInitialListState,
@@ -233,4 +238,24 @@ export function useWorkFilterChips(): FilterBarChip[] {
     return workSlug;
   })();
   return [{ label: 'Work', param: 'work', valueLabel }];
+}
+
+/**
+ * @description Whether the hangar may run: only with WebGL2 and no reduced-motion
+ * preference (hangar-mode-scene.md Decision 4).
+ * @returns `isOpen: false` with the `reason` it is shut; a missing WebGL2 wins over
+ * reduced motion
+ * @note WebGL2 is probed once per mount, on first render. Reduced motion follows the
+ * media query live, so turning it on mid-visit shuts the gate.
+ */
+export function useHangarGate(): { isOpen: boolean; reason?: HangarGateReason } {
+  const [hasWebGL2] = useState(isWebGL2Supported);
+  const isReducedMotion = useSyncExternalStore(
+    subscribeToReducedMotion,
+    prefersReducedMotion,
+  );
+
+  if (!hasWebGL2) return { isOpen: false, reason: 'no-webgl2' };
+  if (isReducedMotion) return { isOpen: false, reason: 'reduced-motion' };
+  return { isOpen: true };
 }

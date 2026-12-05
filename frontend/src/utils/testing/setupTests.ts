@@ -12,6 +12,8 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   vi.restoreAllMocks();
+  // NOTE: jsdom lacks matchMedia, so tests stub it as a global (browserStubs).
+  vi.unstubAllGlobals();
   // NOTE: the shift persists in storage and on <html>, which outlive each test (TEST-8).
   localStorage.clear();
   delete document.documentElement.dataset.shift;

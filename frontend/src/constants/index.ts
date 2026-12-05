@@ -60,6 +60,16 @@ export const MODE_LS_KEY = 'msgdb.mode';
 export const MODES = ['wiki', 'hangar'] as const;
 
 /**
+ * @description Why the hangar is shut, keyed by reason, with the sentence the Toast
+ * shows a visitor who asked for it.
+ * @note Its keys are the `HangarGateReason`s; adding one here adds a reason.
+ */
+export const HANGAR_GATE_MESSAGES = {
+  'no-webgl2': 'Hangar lights offline — this browser has no WebGL2.',
+  'reduced-motion': 'Hangar lights offline — reduced motion is on.',
+} as const satisfies Record<string, string>;
+
+/**
  * @description Every catalog entity kind with its own pages, in deck (nav) order, with
  * what each part of the app needs to know about it.
  * @note Adding a kind here is the whole change: `EntityKind`, `AppParams`, `entityPath`,
