@@ -3,6 +3,7 @@ export * from './continuityLabel';
 export * from './entityPath';
 export * from './formatRange';
 export * from './joinParts';
+export * from './lineup';
 export * from './listSearch';
 export * from './logger';
 export * from './safeFetch';

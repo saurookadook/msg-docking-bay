@@ -3,15 +3,15 @@ import { useId } from 'react';
 import type { MobileSuitSpecSheetEntity } from '@/api';
 import { BLUEPRINT_GRID, BLUEPRINT_PATH } from '@/constants';
 import type { Nullable } from '@/types';
-
-import { formatMetres, MEASUREMENTS } from '../../utils/format';
 import {
   HUMAN_HEIGHT_M,
   lineupHeight,
   lineupLayout,
   REFERENCE_HEIGHT_M,
   type LineupFigure,
-} from '../../utils/lineup';
+} from '@/utils';
+
+import { formatMetres, MEASUREMENTS } from '../../utils/format';
 
 import './styles.css';
 
