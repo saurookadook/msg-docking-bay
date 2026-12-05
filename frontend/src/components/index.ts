@@ -25,5 +25,4 @@ export * from './SpecPlate/entryList';
 export * from './StatusLamp';
 export * from './StencilHeading';
 export * from './VisualSlot';
-export * from './VisualSlot/blueprint';
 export * from './WorkAppearances';

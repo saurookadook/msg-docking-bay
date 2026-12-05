@@ -1,7 +1,7 @@
 import { useId } from 'react';
 
 import type { MobileSuitSpecSheetEntity } from '@/api';
-import { BLUEPRINT_GRID, BLUEPRINT_PATH } from '@/components';
+import { BLUEPRINT_GRID, BLUEPRINT_PATH } from '@/constants';
 import type { Nullable } from '@/types';
 
 import { formatMetres, MEASUREMENTS } from '../../utils/format';
