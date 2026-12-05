@@ -1,4 +1,11 @@
-import { use, useEffect, useState, useSyncExternalStore } from 'react';
+import {
+  use,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useSearchParams } from 'react-router';
 
 import type { FilterBarChip } from '@/components';
@@ -7,6 +14,8 @@ import {
   isWebGL2Supported,
   listSearch,
   prefersReducedMotion,
+  runWithConcurrency,
+  sharedLog,
   subscribeToReducedMotion,
 } from '@/utils';
 
@@ -24,6 +33,8 @@ import type { ContinuitiesStateSlice } from './continuities/reducer.types';
 import type { AppState } from './reducer';
 import type { AppDispatch, BaseAction } from './types';
 import { fetchWork } from './works/actions';
+
+const logger = sharedLog.getLogger('storeHooks');
 
 /** @description Reads and writes the app store (REACT-18). */
 export function useAppStore(): AppStoreContextValue {
@@ -125,6 +136,70 @@ export function useCatalogDetail<Detail>({
   }, [appDispatch, fetchDetail, shouldFetch, slug]);
 
   return detailState;
+}
+
+/** @description How many detail requests `useCatalogDetails` runs at once by default. */
+const CATALOG_DETAILS_LIMIT = 4;
+
+/**
+ * @description Loads the details for every slug in `slugs`, `limit` requests at a time,
+ * and returns their states keyed by slug. A slug whose detail is already stored (loaded,
+ * loading or failed) is not fetched again, nor is a slug listed twice.
+ * @returns each of `slugs` mapped to its state: `undefined` while it waits in the queue,
+ * then `requestInProgress` while loading, an `errorMessage` once failed, or a `detail`
+ * once loaded. Slugs not in `slugs` are left out.
+ * @note The queue is keyed on the slugs' joined value, not the array, so a new array
+ * with the same slugs keeps it running. Unmounting, or a new slug list, aborts it: no
+ * new request starts, and those in flight finish into the store under their own slugs
+ * (as `useCatalogDetail`), holding their slots in the new queue so the cap still holds.
+ * Each queued slug is checked against the latest state just before its request starts,
+ * so a new list never refetches a slug the old queue started.
+ * `fetchDetail` must be stable (module-level), or every render restarts the queue.
+ */
+export function useCatalogDetails<Detail>({
+  fetchDetail,
+  limit = CATALOG_DETAILS_LIMIT,
+  selectDetails,
+  slugs,
+}: {
+  fetchDetail: (args: BaseAction & { slug: string }) => Promise<void>;
+  limit?: number;
+  selectDetails: (appState: AppState) => DetailsBySlug<Detail>;
+  slugs: readonly string[];
+}): Partial<DetailsBySlug<Detail>> {
+  const { appDispatch, appState } = useAppStore();
+  const detailsBySlug = selectDetails(appState);
+  // NOTE: slugs are URL-safe, so a space never occurs inside one.
+  const slugKey = slugs.join(' ');
+  const isStored = useEffectEvent((slug: string) => detailsBySlug[slug] !== undefined);
+  // NOTE: the requests this hook has running, kept across queues so a new one counts them.
+  const inFlightRef = useRef(new Map<string, Promise<void>>());
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const inFlight = inFlightRef.current;
+    // NOTE: requests an aborted queue left running hold the first slots, so a new slug
+    // list never has more than `limit` in flight at once.
+    const heldSlots = [...inFlight.values()].map((request) => () => request);
+    const queuedSlugs = new Set(slugKey === '' ? [] : slugKey.split(' '));
+    const fetches = [...queuedSlugs].map((slug) => () => {
+      if (isStored(slug)) return Promise.resolve();
+      const request = fetchDetail({ dispatch: appDispatch, slug }).finally(() =>
+        inFlight.delete(slug),
+      );
+      inFlight.set(slug, request);
+      return request;
+    });
+    const tasks = [...heldSlots, ...fetches];
+    void runWithConcurrency({ limit, signal: controller.signal, tasks }).catch(
+      (error: unknown) => {
+        logger.error('[useCatalogDetails] : The detail queue failed to run', error);
+      },
+    );
+    return () => controller.abort();
+  }, [appDispatch, fetchDetail, limit, slugKey]);
+
+  return Object.fromEntries(slugs.map((slug) => [slug, detailsBySlug[slug]]));
 }
 
 const SUB_LIST_KEYS = ['limit', 'offset'] as const;

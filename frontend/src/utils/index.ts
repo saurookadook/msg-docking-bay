@@ -8,6 +8,7 @@ export * from './lineup';
 export * from './listSearch';
 export * from './logger';
 export * from './modeStorage';
+export * from './runWithConcurrency';
 export * from './safeFetch';
 export * from './safeParseJSON';
 export * from './shiftStorage';

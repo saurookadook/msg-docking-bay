@@ -1,11 +1,268 @@
-import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import type { Server } from 'miragejs';
+import { createElement } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { stubMatchMedia, stubWebGL2 } from '@/utils/testing';
+import { makeMirageServer } from '@/__mocks__/mirageServer';
+import { mockMobileSuitDetails, mockMobileSuits } from '@/__mocks__/mobileSuitMocks';
+import { safeFetch, sharedLog } from '@/utils';
+import { requestPathsFor, stubMatchMedia, stubWebGL2 } from '@/utils/testing';
 
-import { useHangarGate } from './hooks';
+import { AppStoreProvider } from './AppStoreProvider';
+import { useCatalogDetails, useHangarGate } from './hooks';
+import { fetchMobileSuit } from './mobile-suits/actions';
+import { initialAppState, type AppState } from './reducer';
+
+const selectMobileSuitDetails = (appState: AppState) =>
+  appState.mobileSuits.detailsBySlug;
+
+/** @description Four suits Mirage knows, then two it answers with a 404. */
+const mockQueuedSlugs = [
+  ...mockMobileSuits.map(({ slug }) => slug),
+  'unknown-suit-a',
+  'unknown-suit-b',
+];
+
+const detailPathFor = (slug: string) => `/api/mobile-suits/${slug}`;
+
+/**
+ * @description Spies on `safeFetch.call`, passing each call through, and records the
+ * most detail requests in flight at once.
+ */
+function spyOnDetailRequests() {
+  const realCall = safeFetch.call;
+  let runningCount = 0;
+  let maxRunningCount = 0;
+  const fetchSpy = vi
+    .spyOn(safeFetch, 'call')
+    .mockImplementation(async <T>(...args: Parameters<typeof realCall>) => {
+      runningCount += 1;
+      maxRunningCount = Math.max(maxRunningCount, runningCount);
+      try {
+        return await realCall<T>(...args);
+      } finally {
+        runningCount -= 1;
+      }
+    });
+  return {
+    detailPaths: () => requestPathsFor({ fetchSpy, name: fetchMobileSuit.name }),
+    maxRunningCount: () => maxRunningCount,
+  };
+}
+
+/** @description Renders `useCatalogDetails` for mobile suits in the real store. */
+function renderCatalogDetails({
+  initialState,
+  limit,
+  slugs,
+}: {
+  initialState?: AppState;
+  limit?: number;
+  slugs: readonly string[];
+}) {
+  return renderHook(
+    (props: { slugs: readonly string[] }) =>
+      useCatalogDetails({
+        fetchDetail: fetchMobileSuit,
+        limit,
+        selectDetails: selectMobileSuitDetails,
+        slugs: props.slugs,
+      }),
+    {
+      initialProps: { slugs },
+      wrapper: ({ children }) =>
+        createElement(AppStoreProvider, { initialState }, children),
+    },
+  );
+}
+
+/** @description Lets the queue's awaits and Mirage's replies run. */
+const flushPromises = () =>
+  act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
 
 describe('store hooks', () => {
+  describe('useCatalogDetails', () => {
+    let server: Server;
+
+    afterEach(() => {
+      server.shutdown();
+    });
+
+    it('fetches each slug once, at most four at a time, keyed by slug', async () => {
+      // --- ARRANGE
+      server = makeMirageServer({ environment: 'test' });
+      const { detailPaths, maxRunningCount } = spyOnDetailRequests();
+
+      // --- ACT
+      const { result } = renderCatalogDetails({ slugs: mockQueuedSlugs });
+
+      // --- ASSERT
+      expect(detailPaths()).toEqual(mockQueuedSlugs.slice(0, 4).map(detailPathFor));
+      expect(result.current['unknown-suit-a']).toBeUndefined();
+      expect(result.current[mockQueuedSlugs[0] ?? '']?.requestInProgress).toBe(true);
+
+      await waitFor(() =>
+        expect(result.current['unknown-suit-b']?.requestInProgress).toBe(false),
+      );
+      expect(detailPaths()).toEqual(mockQueuedSlugs.map(detailPathFor));
+      expect(maxRunningCount()).toBe(4);
+      expect(Object.keys(result.current)).toEqual(mockQueuedSlugs);
+      for (const { slug } of mockMobileSuits) {
+        expect(result.current[slug]?.detail).toEqual(mockMobileSuitDetails[slug]);
+      }
+      expect(result.current['unknown-suit-a']).toMatchObject({
+        detail: null,
+        isNotFound: true,
+      });
+    });
+
+    it('runs `limit` requests at a time when given one', async () => {
+      server = makeMirageServer({ environment: 'test' });
+      const { detailPaths, maxRunningCount } = spyOnDetailRequests();
+
+      const { result } = renderCatalogDetails({ limit: 2, slugs: mockQueuedSlugs });
+
+      expect(detailPaths()).toHaveLength(2);
+      await waitFor(() =>
+        expect(result.current['unknown-suit-b']?.requestInProgress).toBe(false),
+      );
+      expect(maxRunningCount()).toBe(2);
+    });
+
+    it('does not refetch a slug already in the store', async () => {
+      // --- ARRANGE
+      server = makeMirageServer({ environment: 'test' });
+      const { detailPaths } = spyOnDetailRequests();
+      const [loadedSlug = '', failedSlug = '', ...missingSlugs] = mockQueuedSlugs;
+      const initialState: AppState = {
+        ...initialAppState,
+        mobileSuits: {
+          ...initialAppState.mobileSuits,
+          detailsBySlug: {
+            [failedSlug]: {
+              detail: null,
+              errorMessage: 'The mobile suit request failed.',
+              isNotFound: false,
+              requestInProgress: false,
+            },
+            [loadedSlug]: {
+              detail: mockMobileSuitDetails[loadedSlug] ?? null,
+              errorMessage: null,
+              isNotFound: false,
+              requestInProgress: false,
+            },
+          },
+        },
+      };
+
+      // --- ACT
+      const { result } = renderCatalogDetails({ initialState, slugs: mockQueuedSlugs });
+
+      // --- ASSERT
+      await waitFor(() =>
+        expect(result.current['unknown-suit-b']?.requestInProgress).toBe(false),
+      );
+      expect(detailPaths()).toEqual(missingSlugs.map(detailPathFor));
+      expect(result.current[loadedSlug]?.detail).toEqual(
+        mockMobileSuitDetails[loadedSlug],
+      );
+      expect(result.current[failedSlug]?.errorMessage).toBe(
+        'The mobile suit request failed.',
+      );
+    });
+
+    it('fetches a slug listed twice once', async () => {
+      server = makeMirageServer({ environment: 'test' });
+      const { detailPaths } = spyOnDetailRequests();
+      const [slug = ''] = mockQueuedSlugs;
+
+      const { result } = renderCatalogDetails({ slugs: [slug, slug] });
+
+      await waitFor(() => expect(result.current[slug]?.requestInProgress).toBe(false));
+      expect(detailPaths()).toEqual([detailPathFor(slug)]);
+    });
+
+    it('fetches nothing for no slugs', async () => {
+      server = makeMirageServer({ environment: 'test' });
+      const { detailPaths } = spyOnDetailRequests();
+
+      const { result } = renderCatalogDetails({ slugs: [] });
+      await flushPromises();
+
+      expect(detailPaths()).toEqual([]);
+      expect(result.current).toEqual({});
+    });
+
+    describe('when the hook unmounts mid-queue', () => {
+      it('starts no new request, and lets those in flight finish', async () => {
+        server = makeMirageServer({ environment: 'test' });
+        const { detailPaths } = spyOnDetailRequests();
+        const { unmount } = renderCatalogDetails({ slugs: mockQueuedSlugs });
+
+        unmount();
+        await flushPromises();
+        await flushPromises();
+
+        expect(detailPaths()).toEqual(mockQueuedSlugs.slice(0, 4).map(detailPathFor));
+      });
+    });
+
+    describe('when the slug list changes mid-queue', () => {
+      it('fetches only the new slugs, never one twice', async () => {
+        // --- ARRANGE
+        server = makeMirageServer({ environment: 'test' });
+        const { detailPaths, maxRunningCount } = spyOnDetailRequests();
+        const { rerender, result } = renderCatalogDetails({ slugs: mockQueuedSlugs });
+        const nextSlugs = [...mockQueuedSlugs, 'unknown-suit-c'];
+
+        // --- ACT
+        rerender({ slugs: nextSlugs });
+
+        // --- ASSERT
+        await waitFor(() =>
+          expect(result.current['unknown-suit-c']?.requestInProgress).toBe(false),
+        );
+        await waitFor(() =>
+          expect(result.current['unknown-suit-b']?.requestInProgress).toBe(false),
+        );
+        expect(detailPaths()).toEqual(nextSlugs.map(detailPathFor));
+        expect(maxRunningCount()).toBeLessThanOrEqual(4);
+      });
+
+      it('keeps the queue running for a new array of the same slugs', async () => {
+        server = makeMirageServer({ environment: 'test' });
+        const { detailPaths } = spyOnDetailRequests();
+        const { rerender, result } = renderCatalogDetails({ slugs: mockQueuedSlugs });
+
+        rerender({ slugs: [...mockQueuedSlugs] });
+
+        await waitFor(() =>
+          expect(result.current['unknown-suit-b']?.requestInProgress).toBe(false),
+        );
+        expect(detailPaths()).toEqual(mockQueuedSlugs.map(detailPathFor));
+      });
+    });
+
+    describe('when the limit is not a positive integer', () => {
+      it('logs the error and fetches nothing', async () => {
+        server = makeMirageServer({ environment: 'test' });
+        const { detailPaths } = spyOnDetailRequests();
+        const errorSpy = vi
+          .spyOn(sharedLog.getLogger('storeHooks'), 'error')
+          .mockImplementation(() => undefined);
+
+        renderCatalogDetails({ limit: 0, slugs: mockQueuedSlugs });
+        await flushPromises();
+
+        expect(detailPaths()).toEqual([]);
+        expect(errorSpy).toHaveBeenCalledWith(
+          '[useCatalogDetails] : The detail queue failed to run',
+          expect.any(Error),
+        );
+      });
+    });
+  });
+
   describe('useHangarGate', () => {
     it('opens with WebGL2 and no reduced-motion preference', () => {
       stubWebGL2(true);
