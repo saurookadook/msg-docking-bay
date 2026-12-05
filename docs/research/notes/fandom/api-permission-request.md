@@ -1,8 +1,8 @@
 # Draft: API permission request to Fandom
 
 - **To:** support@fandom.com (the contact the Terms of Use list)
-- **Status:** Draft. Not sent yet.
-- **Before sending:** confirm the bracketed items.
+- **Status:** Sent, with the wording edited by hand, so the text below is not what went out. Support
+  referred the request to Legal: see [`legal-permission-request.md`](legal-permission-request.md).
 
 ---
 
