@@ -24,5 +24,6 @@ export * from './SpecPlate';
 export * from './SpecPlate/entryList';
 export * from './StatusLamp';
 export * from './StencilHeading';
+export * from './Toast';
 export * from './VisualSlot';
 export * from './WorkAppearances';

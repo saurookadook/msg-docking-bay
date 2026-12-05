@@ -175,6 +175,9 @@ export const WORK_TYPE_OPTIONS = Object.entries(WORK_TYPE_LABELS).map(
 /** @description How long the roster search waits after the last keystroke to search. */
 export const SEARCH_DEBOUNCE_MS = 300;
 
+/** @description How long a `Toast` stays up before it dismisses itself. */
+export const TOAST_AUTO_DISMISS_MS = 8000;
+
 /** @description The name each kind of source is credited by. */
 export const SOURCE_KIND_LABELS = {
   fandom_page: 'Gundam Wiki',
