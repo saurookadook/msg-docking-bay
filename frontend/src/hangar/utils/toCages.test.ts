@@ -10,6 +10,7 @@ import {
 import type { MobileSuitDetailEntity } from '@/api';
 import type { DetailState } from '@/store';
 
+import { metres } from './layout';
 import { cageReadout, toCages } from './toCages';
 
 function loaded(detail: MobileSuitDetailEntity): DetailState<MobileSuitDetailEntity> {
@@ -130,8 +131,10 @@ describe('toCages', () => {
 
   describe('cageReadout', () => {
     it('reads a ready cage as its height in metres', () => {
-      expect(cageReadout(createHangarCageMock({ heightM: 18 }))).toBe('18 m');
-      expect(cageReadout(createHangarCageMock({ heightM: 17.456 }))).toBe('17.46 m');
+      expect(cageReadout(createHangarCageMock({ heightM: metres(18) }))).toBe('18 m');
+      expect(cageReadout(createHangarCageMock({ heightM: metres(17.456) }))).toBe(
+        '17.46 m',
+      );
     });
 
     it('reads every other status in words', () => {

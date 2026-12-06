@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+
+import type { Metres, SceneUnits } from '@/hangar/types';
 
 import { REFERENCE_HEIGHT_M } from '@/utils';
 
@@ -10,6 +12,7 @@ import {
   CRANE_RAIL_HEIGHT_M,
   deckExtents,
   HANGAR_ROW_SIZE,
+  metres,
   ROW_SPACING_M,
   sodiumLightPositions,
   toSceneUnits,
@@ -25,7 +28,12 @@ describe('layout', () => {
 
   describe('toSceneUnits', () => {
     it('converts metres to tenths', () => {
-      expect(toSceneUnits(18)).toBeCloseTo(1.8);
+      expect(toSceneUnits(metres(18))).toBeCloseTo(1.8);
+    });
+
+    it('takes metres and gives scene units', () => {
+      expectTypeOf(toSceneUnits).parameter(0).toEqualTypeOf<Metres>();
+      expectTypeOf(toSceneUnits).returns.toEqualTypeOf<SceneUnits>();
     });
   });
 
@@ -34,9 +42,9 @@ describe('layout', () => {
       const extents = deckExtents(24);
 
       expect(extents).toMatchObject({ rows: 4, columns: HANGAR_ROW_SIZE });
-      expect(extents.rowWidth).toBeCloseTo(toSceneUnits(5 * 16 + 14));
-      expect(extents.width).toBeCloseTo(toSceneUnits(5 * 16 + 14 + 24));
-      expect(extents.depth).toBeCloseTo(toSceneUnits(3 * 28 + 12 + 24));
+      expect(extents.rowWidth).toBeCloseTo(toSceneUnits(metres(5 * 16 + 14)));
+      expect(extents.width).toBeCloseTo(toSceneUnits(metres(5 * 16 + 14 + 24)));
+      expect(extents.depth).toBeCloseTo(toSceneUnits(metres(3 * 28 + 12 + 24)));
     });
 
     it('lists the rows front to back, centred on the origin', () => {
@@ -74,8 +82,12 @@ describe('layout', () => {
     it('spaces the cages evenly, centred, and stands them on the floor', () => {
       const slots = cageSlots(6);
 
-      expect(slots[0].position[0]).toBeCloseTo(-toSceneUnits(2.5 * CAGE_SPACING_M));
-      expect(slots[5].position[0]).toBeCloseTo(toSceneUnits(2.5 * CAGE_SPACING_M));
+      expect(slots[0].position[0]).toBeCloseTo(
+        toSceneUnits(metres(-2.5 * CAGE_SPACING_M)),
+      );
+      expect(slots[5].position[0]).toBeCloseTo(
+        toSceneUnits(metres(2.5 * CAGE_SPACING_M)),
+      );
       expect(slots.every(({ position }) => position[1] === 0)).toBe(true);
     });
 

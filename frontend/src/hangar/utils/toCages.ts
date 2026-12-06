@@ -3,6 +3,8 @@ import type { CageLampStatus, HangarCage } from '@/hangar/types';
 import type { DetailsBySlug } from '@/store';
 import { lineupHeight } from '@/utils';
 
+import { metres } from './layout';
+
 /**
  * @description One cage per suit card, in the cards' order, each in the state of its
  * suit's detail: `pending` while it waits or loads, `offline` once it failed, `no-data`
@@ -25,7 +27,7 @@ export function toCages({
     if (detailState?.detail == null) return { ...cage, status: 'pending' };
     const height = lineupHeight(detailState.detail.spec_sheets[0] ?? null);
     if (height == null) return { ...cage, status: 'no-data' };
-    return { ...cage, heightM: height.metres, status: 'ready' };
+    return { ...cage, heightM: metres(height.metres), status: 'ready' };
   });
 }
 

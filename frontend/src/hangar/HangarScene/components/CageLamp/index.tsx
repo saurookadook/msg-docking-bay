@@ -1,7 +1,7 @@
 import type { Material, Vector3Tuple } from 'three';
 
 import type { CageLampStatus } from '@/hangar/types';
-import { CAGE_SIZE_M, LAMP_GEOMETRY, toSceneUnits } from '@/hangar/utils';
+import { CAGE_SIZE_M, LAMP_GEOMETRY, metres, toSceneUnits } from '@/hangar/utils';
 
 export type CageLampProps = {
   /** @description The lamp material for `status`, shared by every lamp in that state. */
@@ -28,8 +28,8 @@ export function CageLamp({ material, position, slug, status }: CageLampProps) {
       name={`cage-lamp-${slug}`}
       position={[
         x,
-        y + toSceneUnits(CAGE_SIZE_M.height + 1),
-        z + toSceneUnits(CAGE_SIZE_M.depth / 2),
+        y + toSceneUnits(metres(CAGE_SIZE_M.height + 1)),
+        z + toSceneUnits(metres(CAGE_SIZE_M.depth / 2)),
       ]}
       userData={{ status }}
     />

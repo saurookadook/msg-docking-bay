@@ -1,7 +1,9 @@
 import { BoxGeometry, SphereGeometry } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { CAGE_SIZE_M, CATWALK_HEIGHT_M, toSceneUnits } from './layout';
+import type { Metres } from '@/hangar/types';
+
+import { CAGE_SIZE_M, CATWALK_HEIGHT_M, metres, toSceneUnits } from './layout';
 
 // NOTE: these geometries are shared by every mount and live as long as the chunk, so
 // nothing disposes them. R3F disposes only the objects it creates from JSX, never a
@@ -11,14 +13,14 @@ import { CAGE_SIZE_M, CATWALK_HEIGHT_M, toSceneUnits } from './layout';
 export const UNIT_BOX_GEOMETRY = new BoxGeometry(1, 1, 1);
 
 /** @description The bulb of a cage's status lamp. */
-export const LAMP_GEOMETRY = new SphereGeometry(toSceneUnits(1.2), 12, 8);
+export const LAMP_GEOMETRY = new SphereGeometry(toSceneUnits(metres(1.2)), 12, 8);
 
-const BEAM_M = 0.8;
+const BEAM_M = metres(0.8);
 
-/** @description A box of the given size in metres, moved so its centre is at `x, y, z`. */
+/** @description A box of the given size, moved so its centre is at `x, y, z`. */
 function beam(
-  [width, height, depth]: [number, number, number],
-  [x, y, z]: [number, number, number],
+  [width, height, depth]: [Metres, Metres, Metres],
+  [x, y, z]: [Metres, Metres, Metres],
 ): BoxGeometry {
   return new BoxGeometry(
     toSceneUnits(width),
@@ -31,22 +33,24 @@ function buildCageFrame(): ReturnType<typeof mergeGeometries> {
   const { depth, height, width } = CAGE_SIZE_M;
   const halfX = width / 2 - BEAM_M / 2;
   const halfZ = depth / 2 - BEAM_M / 2;
-  const topY = height - BEAM_M / 2;
+  const topY = metres(height - BEAM_M / 2);
   const corners = [
     [-halfX, -halfZ],
     [halfX, -halfZ],
     [-halfX, halfZ],
     [halfX, halfZ],
-  ] as const;
+  ].map(([x, z]) => [metres(x), metres(z)] as const);
   const posts = corners.map(([x, z]) =>
-    beam([BEAM_M, height, BEAM_M], [x, height / 2, z]),
+    beam([BEAM_M, height, BEAM_M], [x, metres(height / 2), z]),
   );
   const crossBeams = [-halfZ, halfZ].map((z) =>
-    beam([width, BEAM_M, BEAM_M], [0, topY, z]),
+    beam([width, BEAM_M, BEAM_M], [metres(0), topY, metres(z)]),
   );
   // NOTE: the side rails at catwalk height stand in for the cage's fold-out gantries.
   const sideRails = [topY, CATWALK_HEIGHT_M].flatMap((y) =>
-    [-halfX, halfX].map((x) => beam([BEAM_M, BEAM_M, depth], [x, y, 0])),
+    [-halfX, halfX].map((x) =>
+      beam([BEAM_M, BEAM_M, depth], [metres(x), y, metres(0)]),
+    ),
   );
   return mergeGeometries([...posts, ...crossBeams, ...sideRails]);
 }

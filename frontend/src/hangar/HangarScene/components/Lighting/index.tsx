@@ -1,10 +1,10 @@
 import type { Vector3Tuple } from 'three';
 
 import type { DeckPalette } from '@/hangar/types';
-import { toSceneUnits } from '@/hangar/utils';
+import { metres, toSceneUnits } from '@/hangar/utils';
 
 const SODIUM_INTENSITY = 6;
-const SODIUM_RANGE = toSceneUnits(60);
+const SODIUM_RANGE = toSceneUnits(metres(60));
 
 export type LightingProps = {
   palette: Pick<DeckPalette, 'floor' | 'sky' | 'sodium'>;

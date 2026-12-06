@@ -5,18 +5,19 @@ import {
   CAGE_SIZE_M,
   type DeckExtents,
   type InstanceTransform,
+  metres,
   toSceneUnits,
   UNIT_BOX_GEOMETRY,
   useInstanceTransforms,
   WALL_HEIGHT_M,
 } from '@/hangar/utils';
 
-const FLOOR_THICKNESS = toSceneUnits(1);
-const WALL_THICKNESS = toSceneUnits(1.5);
-const STRIPE_DEPTH = toSceneUnits(1.6);
-const STRIPE_LIFT = toSceneUnits(0.02);
-const BAR_PITCH = toSceneUnits(2.4);
-const BAR_WIDTH = toSceneUnits(0.7);
+const FLOOR_THICKNESS = toSceneUnits(metres(1));
+const WALL_THICKNESS = toSceneUnits(metres(1.5));
+const STRIPE_DEPTH = toSceneUnits(metres(1.6));
+const STRIPE_LIFT = toSceneUnits(metres(0.02));
+const BAR_PITCH = toSceneUnits(metres(2.4));
+const BAR_WIDTH = toSceneUnits(metres(0.7));
 
 export type DeckProps = {
   extents: DeckExtents;
@@ -30,7 +31,7 @@ export type DeckProps = {
 export function Deck({ extents, materials }: DeckProps) {
   const { depth, rowWidth, rowZs, width } = extents;
   const wallHeight = toSceneUnits(WALL_HEIGHT_M);
-  const stripeZOffset = toSceneUnits(CAGE_SIZE_M.depth / 2 + 2);
+  const stripeZOffset = toSceneUnits(metres(CAGE_SIZE_M.depth / 2 + 2));
 
   const strips = useMemo(
     () =>
@@ -62,14 +63,14 @@ export function Deck({ extents, materials }: DeckProps) {
         geometry={UNIT_BOX_GEOMETRY}
         material={materials.floor}
         name="deck-floor"
-        position={[0, -FLOOR_THICKNESS / 2, 0]}
+        position={[0, -(FLOOR_THICKNESS / 2), 0]}
         scale={[width, FLOOR_THICKNESS, depth]}
       />
       <mesh
         geometry={UNIT_BOX_GEOMETRY}
         material={materials.wall}
         name="deck-wall-back"
-        position={[0, wallHeight / 2, -depth / 2]}
+        position={[0, wallHeight / 2, -(depth / 2)]}
         scale={[width, wallHeight, WALL_THICKNESS]}
       />
       {[-1, 1].map((side) => (

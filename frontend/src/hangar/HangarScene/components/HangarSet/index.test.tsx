@@ -16,7 +16,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { mockHangarCages, mockSmallHangarCages } from '@/__mocks__/hangarMocks';
 import type { HangarCage } from '@/hangar/types';
-import { cageSlots, deckExtents, readDeckPalette, toSceneUnits } from '@/hangar/utils';
+import {
+  cageSlots,
+  deckExtents,
+  metres,
+  readDeckPalette,
+  toSceneUnits,
+} from '@/hangar/utils';
 
 import { HangarSet } from '.';
 
@@ -176,8 +182,8 @@ describe('HangarSet', () => {
         'mech-placeholder-rx-78-2-gundam',
         'mech-placeholder-ms-06-zaku-ii',
       ]);
-      expect(zaku.scale.y).toBeCloseTo(toSceneUnits(17.5));
-      expect(zaku.position.y).toBeCloseTo(toSceneUnits(17.5) / 2);
+      expect(zaku.scale.y).toBeCloseTo(toSceneUnits(metres(17.5)));
+      expect(zaku.position.y).toBeCloseTo(toSceneUnits(metres(17.5)) / 2);
       expect(zaku.position.x).toBeCloseTo(cageSlots(5)[1].position[0]);
       expect(zaku.material).toBe(placeholders[0].material);
     });

@@ -3,6 +3,18 @@ import type { Color } from 'three';
 import type { Nullable } from '@/types';
 
 /**
+ * @description A real-world length in metres. Make one with `metres()`; arithmetic on it
+ * gives back a plain number.
+ */
+export type Metres = number & { readonly __unit: 'metres' };
+
+/**
+ * @description A length in the hangar scene's units. Make one from metres with
+ * `toSceneUnits()`, or with `sceneUnits()` from other scene lengths.
+ */
+export type SceneUnits = number & { readonly __unit: 'scene-units' };
+
+/**
  * @description Where a cage's suit stands: its detail is loading (`pending`), failed to
  * load (`offline`), loaded without a height (`no-data`), or loaded with one (`ready`).
  */
@@ -22,8 +34,8 @@ export type HangarCageSuit = {
 /** @description A cage whose suit stands in it at its height. */
 export type ReadyHangarCage = HangarCageSuit & {
   status: 'ready';
-  /** @description The suit's height in metres. */
-  heightM: number;
+  /** @description The suit's height. */
+  heightM: Metres;
 };
 
 /** @description A cage with no suit standing in it: its lamp shows why. */

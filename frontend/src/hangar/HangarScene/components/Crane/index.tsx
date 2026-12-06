@@ -3,15 +3,16 @@ import type { Material } from 'three';
 import {
   CRANE_RAIL_HEIGHT_M,
   type DeckExtents,
+  metres,
   toSceneUnits,
   UNIT_BOX_GEOMETRY,
 } from '@/hangar/utils';
 
-const RAIL = toSceneUnits(1.2);
-const BRIDGE_DEPTH = toSceneUnits(2.4);
-const HOIST_SIZE = toSceneUnits(3);
-const CABLE_LENGTH = toSceneUnits(6);
-const CABLE_WIDTH = toSceneUnits(0.25);
+const RAIL = toSceneUnits(metres(1.2));
+const BRIDGE_DEPTH = toSceneUnits(metres(2.4));
+const HOIST_SIZE = toSceneUnits(metres(3));
+const CABLE_LENGTH = toSceneUnits(metres(6));
+const CABLE_WIDTH = toSceneUnits(metres(0.25));
 
 export type CraneProps = {
   extents: DeckExtents;

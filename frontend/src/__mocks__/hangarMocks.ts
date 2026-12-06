@@ -6,6 +6,7 @@ import type {
   LitHangarCage,
   ReadyHangarCage,
 } from '@/hangar';
+import { metres } from '@/hangar/utils';
 
 const MOCK_CAGE_SUIT: HangarCageSuit = {
   slug: 'rx-78-2-gundam',
@@ -17,7 +18,7 @@ const MOCK_CAGE_SUIT: HangarCageSuit = {
 export function createHangarCageMock(
   overrides: Partial<ReadyHangarCage> = {},
 ): ReadyHangarCage {
-  return { ...MOCK_CAGE_SUIT, status: 'ready', heightM: 18, ...overrides };
+  return { ...MOCK_CAGE_SUIT, status: 'ready', heightM: metres(18), ...overrides };
 }
 
 /** @description A cage whose lamp shows `status`, with no suit standing in it. */
@@ -49,7 +50,7 @@ export const mockHangarCages: HangarCage[] = Array.from({ length: 24 }, (_, inde
     modelNumber: `MS-${String(index + 1).padStart(2, '0')}`,
   };
   return status === 'ready'
-    ? createHangarCageMock({ ...suit, heightM: 12 + ((index * 7) % 29) })
+    ? createHangarCageMock({ ...suit, heightM: metres(12 + ((index * 7) % 29)) })
     : createLitCageMock({ ...suit, status });
 });
 
@@ -60,7 +61,7 @@ export const mockSmallHangarCages: HangarCage[] = [
     slug: 'ms-06-zaku-ii',
     name: 'Zaku II',
     modelNumber: 'MS-06',
-    heightM: 17.5,
+    heightM: metres(17.5),
   }),
   createLitCageMock({
     slug: 'msm-07-zgok',

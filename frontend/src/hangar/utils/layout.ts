@@ -1,32 +1,48 @@
 import type { Vector3Tuple } from 'three';
 
+import type { Metres, SceneUnits } from '@/hangar/types';
+
 /** @description How many cages stand in one row of the deck. */
 export const HANGAR_ROW_SIZE = 6;
 
 /** @description Scene units per metre: the deck is modelled at a tenth of real size. */
 export const SCENE_UNITS_PER_METRE = 0.1;
 
-/** @description A cage's frame, in metres: room for the 18 m reference suit and more. */
-export const CAGE_SIZE_M = { width: 14, depth: 12, height: 24 } as const;
+/** @description Marks `value` as a length in metres. */
+export function metres(value: number): Metres {
+  return value as Metres;
+}
 
-/** @description Centre-to-centre distance between cages in a row, in metres. */
-export const CAGE_SPACING_M = 16;
-
-/** @description Centre-to-centre distance between rows, in metres: a cage and an aisle. */
-export const ROW_SPACING_M = 28;
-
-/** @description The open floor between the outer cages and the walls, in metres. */
-export const DECK_MARGIN_M = 12;
-
-export const WALL_HEIGHT_M = 40;
-export const CRANE_RAIL_HEIGHT_M = 34;
-export const CATWALK_HEIGHT_M = 12;
-export const SODIUM_LIGHT_HEIGHT_M = 30;
+/** @description Marks `value` as a length in scene units, as worked out from others. */
+export function sceneUnits(value: number): SceneUnits {
+  return value as SceneUnits;
+}
 
 /** @description Converts metres to scene units. */
-export function toSceneUnits(metres: number): number {
-  return metres * SCENE_UNITS_PER_METRE;
+export function toSceneUnits(length: Metres): SceneUnits {
+  return sceneUnits(length * SCENE_UNITS_PER_METRE);
 }
+
+/** @description A cage's frame: room for the 18 m reference suit and more. */
+export const CAGE_SIZE_M = {
+  width: metres(14),
+  depth: metres(12),
+  height: metres(24),
+} as const;
+
+/** @description Centre-to-centre distance between cages in a row. */
+export const CAGE_SPACING_M = metres(16);
+
+/** @description Centre-to-centre distance between rows: a cage and an aisle. */
+export const ROW_SPACING_M = metres(28);
+
+/** @description The open floor between the outer cages and the walls. */
+export const DECK_MARGIN_M = metres(12);
+
+export const WALL_HEIGHT_M = metres(40);
+export const CRANE_RAIL_HEIGHT_M = metres(34);
+export const CATWALK_HEIGHT_M = metres(12);
+export const SODIUM_LIGHT_HEIGHT_M = metres(30);
 
 export type CageSlot = {
   index: number;
@@ -40,12 +56,12 @@ export type CageSlot = {
 export type DeckExtents = {
   rows: number;
   columns: number;
-  width: number;
-  depth: number;
+  width: SceneUnits;
+  depth: SceneUnits;
   /** @description The width the cages of a full row span, outer frame to outer frame. */
-  rowWidth: number;
+  rowWidth: SceneUnits;
   /** @description Each row's z, front (nearest the camera) to back. */
-  rowZs: number[];
+  rowZs: SceneUnits[];
 };
 
 /**
@@ -58,14 +74,14 @@ export function deckExtents(count: number): DeckExtents {
   const rowWidthM = (columns - 1) * CAGE_SPACING_M + CAGE_SIZE_M.width;
   const rowDepthM = (rows - 1) * ROW_SPACING_M + CAGE_SIZE_M.depth;
   const rowZs = Array.from({ length: rows }, (_, row) =>
-    toSceneUnits(((rows - 1) / 2 - row) * ROW_SPACING_M),
+    toSceneUnits(metres(((rows - 1) / 2 - row) * ROW_SPACING_M)),
   );
   return {
     rows,
     columns,
-    width: toSceneUnits(rowWidthM + 2 * DECK_MARGIN_M),
-    depth: toSceneUnits(rowDepthM + 2 * DECK_MARGIN_M),
-    rowWidth: toSceneUnits(rowWidthM),
+    width: toSceneUnits(metres(rowWidthM + 2 * DECK_MARGIN_M)),
+    depth: toSceneUnits(metres(rowDepthM + 2 * DECK_MARGIN_M)),
+    rowWidth: toSceneUnits(metres(rowWidthM)),
     rowZs,
   };
 }
@@ -79,7 +95,7 @@ export function cageSlots(count: number): CageSlot[] {
   return Array.from({ length: count }, (_, index) => {
     const row = Math.floor(index / HANGAR_ROW_SIZE);
     const column = index % HANGAR_ROW_SIZE;
-    const x = toSceneUnits((column - (columns - 1) / 2) * CAGE_SPACING_M);
+    const x = toSceneUnits(metres((column - (columns - 1) / 2) * CAGE_SPACING_M));
     return { index, row, column, position: [x, 0, rowZs[row]] };
   });
 }
@@ -88,9 +104,9 @@ export function cageSlots(count: number): CageSlot[] {
 export function sodiumLightPositions(count: number): Vector3Tuple[] {
   const { rowWidth, rowZs } = deckExtents(count);
   const y = toSceneUnits(SODIUM_LIGHT_HEIGHT_M);
-  const zOffset = toSceneUnits(CAGE_SIZE_M.depth / 2 + 4);
+  const zOffset = toSceneUnits(metres(CAGE_SIZE_M.depth / 2 + 4));
   return rowZs.flatMap((z): Vector3Tuple[] => [
-    [-rowWidth / 4, y, z + zOffset],
+    [-(rowWidth / 4), y, z + zOffset],
     [rowWidth / 4, y, z + zOffset],
   ]);
 }
@@ -99,8 +115,8 @@ export function sodiumLightPositions(count: number): Vector3Tuple[] {
 export type CameraRig = {
   position: Vector3Tuple;
   target: Vector3Tuple;
-  minDistance: number;
-  maxDistance: number;
+  minDistance: SceneUnits;
+  maxDistance: SceneUnits;
   /** @description The lowest the camera may orbit, from straight down: above the deck. */
   maxPolarAngle: number;
 };
@@ -111,14 +127,14 @@ export type CameraRig = {
 export function cameraRig(count: number): CameraRig {
   const { width, depth } = deckExtents(count);
   const span = Math.max(width, depth);
-  const target: Vector3Tuple = [0, toSceneUnits(8), 0];
+  const target: Vector3Tuple = [0, toSceneUnits(metres(8)), 0];
   const position: Vector3Tuple = [0, span * 0.55, depth / 2 + span * 0.6];
   const distance = Math.hypot(position[1] - target[1], position[2] - target[2]);
   return {
     position,
     target,
-    minDistance: toSceneUnits(20),
-    maxDistance: distance * 1.6,
+    minDistance: toSceneUnits(metres(20)),
+    maxDistance: sceneUnits(distance * 1.6),
     maxPolarAngle: Math.PI * 0.45,
   };
 }

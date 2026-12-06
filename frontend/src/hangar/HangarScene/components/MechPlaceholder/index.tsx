@@ -1,9 +1,11 @@
 import type { Material, Vector3Tuple } from 'three';
 
+import type { Metres } from '@/hangar/types';
+
 import { toSceneUnits, UNIT_BOX_GEOMETRY } from '@/hangar/utils';
 
 export type MechPlaceholderProps = {
-  heightM: number;
+  heightM: Metres;
   material: Material;
   /** @description The centre of its cage's floor, in scene units. */
   position: Vector3Tuple;

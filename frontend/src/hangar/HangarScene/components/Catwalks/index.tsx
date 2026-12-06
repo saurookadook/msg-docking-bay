@@ -6,13 +6,14 @@ import {
   CATWALK_HEIGHT_M,
   type DeckExtents,
   type InstanceTransform,
+  metres,
   toSceneUnits,
   UNIT_BOX_GEOMETRY,
   useInstanceTransforms,
 } from '@/hangar/utils';
 
-const WALKWAY_DEPTH_M = 2.4;
-const WALKWAY_THICKNESS_M = 0.4;
+const WALKWAY_DEPTH_M = metres(2.4);
+const WALKWAY_THICKNESS_M = metres(0.4);
 
 export type CatwalksProps = {
   extents: DeckExtents;
@@ -27,7 +28,7 @@ export function Catwalks({ extents, material }: CatwalksProps) {
   const { rowWidth, rowZs } = extents;
   const transforms = useMemo(() => {
     const y = toSceneUnits(CATWALK_HEIGHT_M);
-    const zOffset = toSceneUnits(CAGE_SIZE_M.depth / 2 + WALKWAY_DEPTH_M / 2);
+    const zOffset = toSceneUnits(metres(CAGE_SIZE_M.depth / 2 + WALKWAY_DEPTH_M / 2));
     return rowZs.map((z): InstanceTransform => ({
       position: [0, y, z - zOffset],
       scale: [
