@@ -36,7 +36,11 @@ const selectMobileSuits = (appState: AppState) => appState.mobileSuits.list;
 const selectMobileSuitDetails = (appState: AppState) =>
   appState.mobileSuits.detailsBySlug;
 
-export type HangarDeckProps = Omit<React.HTMLAttributes<HTMLElement>, 'children'> & {
+// NOTE: the deck's styles hang on the figure's `id`, so callers can't set it.
+export type HangarDeckProps = Omit<
+  React.HTMLAttributes<HTMLElement>,
+  'children' | 'id'
+> & {
   /** @description Called when the browser takes the scene's WebGL context away. */
   onContextLost?: () => void;
 };
@@ -68,12 +72,16 @@ export function HangarDeck({ className, onContextLost, ...props }: HangarDeckPro
   });
 
   if (isDeckPage && list.errorMessage != null) {
-    return <p role="alert">{list.errorMessage}</p>;
+    return (
+      <p className={classNames(className)} role="alert" {...props}>
+        {list.errorMessage}
+      </p>
+    );
   }
 
   if (!isDeckPage || list.meta == null) {
     return (
-      <p role="status">
+      <p className={classNames(className)} role="status" {...props}>
         <StatusLamp status="busy">Scanning the deck</StatusLamp>
       </p>
     );
@@ -83,7 +91,7 @@ export function HangarDeck({ className, onContextLost, ...props }: HangarDeckPro
   const cageCount = `${cages.length} ${cages.length === 1 ? 'cage' : 'cages'}`;
 
   return (
-    <figure className={classNames(className)} id="hangar-deck" {...props}>
+    <figure className={classNames(className)} {...props} id="hangar-deck">
       <HangarScene
         aria-label={`${DECK_LABEL}: ${cageCount}`}
         cages={cages}

@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { Response as MirageResponse, type Server } from 'miragejs';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import {
   MOCK_DECK_NO_DATA_SLUGS,
@@ -18,19 +18,18 @@ import { AppStoreProvider, initialAppState, type AppState } from '@/store';
 import { safeFetch } from '@/utils';
 import { requestPathsFor, stubResizeObserver } from '@/utils/testing';
 
-import { HangarDeck } from '.';
+import { HangarDeck, type HangarDeckProps } from '.';
 
 function renderDeck({
   initialEntry = '/',
   initialState,
-  onContextLost,
-}: {
+  ...deckProps
+}: HangarDeckProps & {
   initialEntry?: string;
   initialState?: AppState;
-  onContextLost?: () => void;
 } = {}) {
   const router = createMemoryRouter(
-    [{ path: '*', element: <HangarDeck onContextLost={onContextLost} /> }],
+    [{ path: '*', element: <HangarDeck {...deckProps} /> }],
     { initialEntries: [initialEntry] },
   );
   return render(
@@ -155,6 +154,27 @@ describe('HangarDeck', () => {
     );
   });
 
+  it('puts its class and HTML attributes on the figure', async () => {
+    server = makeMirageServer({ environment: 'test', overrides: mockDeckRoutes() });
+    renderDeck({ className: 'deck', title: 'Deck' });
+
+    await findCageItems();
+
+    expect(screen.getByRole('figure')).toHaveClass('deck');
+    expect(screen.getByRole('figure')).toHaveAttribute('title', 'Deck');
+  });
+
+  it("keeps the figure's own id", async () => {
+    server = makeMirageServer({ environment: 'test', overrides: mockDeckRoutes() });
+    expectTypeOf<HangarDeckProps>().not.toHaveProperty('id');
+    // @ts-expect-error: the deck's props leave out 'id', but an untyped caller may pass one
+    renderDeck({ id: 'deck' });
+
+    await findCageItems();
+
+    expect(screen.getByRole('figure')).toHaveAttribute('id', 'hangar-deck');
+  });
+
   it('names a deck of one suit in the singular', async () => {
     server = makeMirageServer({
       environment: 'test',
@@ -200,6 +220,21 @@ describe('HangarDeck', () => {
       expect(screen.queryByRole('figure')).not.toBeInTheDocument();
     });
 
+    it('puts its class and HTML attributes on the scanning lamp', async () => {
+      server = makeMirageServer({
+        environment: 'test',
+        overrides: (server) => {
+          server.get('/mobile-suits', () => ({}), { timing: 60_000 });
+        },
+      });
+      renderDeck({ className: 'deck', title: 'Deck' });
+
+      const status = await screen.findByRole('status');
+
+      expect(status).toHaveClass('deck');
+      expect(status).toHaveAttribute('title', 'Deck');
+    });
+
     it("never shows or fetches another query's stored page", async () => {
       server = makeMirageServer({ environment: 'test', overrides: mockDeckRoutes() });
       const fetchSpy = vi.spyOn(safeFetch, 'call');
@@ -240,5 +275,23 @@ describe('HangarDeck', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The deck is sealed.');
     expect(screen.queryByRole('figure')).not.toBeInTheDocument();
+  });
+
+  it('puts its class and HTML attributes on the error', async () => {
+    server = makeMirageServer({
+      environment: 'test',
+      overrides: (server) => {
+        server.get(
+          '/mobile-suits',
+          () => new MirageResponse(503, {}, { detail: 'The deck is sealed.' }),
+        );
+      },
+    });
+    renderDeck({ className: 'deck', title: 'Deck' });
+
+    const alert = await screen.findByRole('alert');
+
+    expect(alert).toHaveClass('deck');
+    expect(alert).toHaveAttribute('title', 'Deck');
   });
 });
