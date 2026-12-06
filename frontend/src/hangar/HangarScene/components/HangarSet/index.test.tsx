@@ -1,0 +1,188 @@
+import ReactThreeTestRenderer from '@react-three/test-renderer';
+import {
+  type HemisphereLight,
+  type InstancedMesh,
+  type Mesh,
+  type MeshBasicMaterial,
+  type Object3D,
+  type PointLight,
+  type Scene,
+  Matrix4,
+  Vector3,
+} from 'three';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  createHangarCageMock,
+  mockHangarCages,
+  mockSmallHangarCages,
+} from '@/__mocks__/hangarMocks';
+import type { HangarCage } from '@/hangar/types';
+import { cageSlots, deckExtents, readDeckPalette, toSceneUnits } from '@/hangar/utils';
+
+import { HangarSet } from '.';
+
+type Renderer = Awaited<ReturnType<typeof ReactThreeTestRenderer.create>>;
+
+let renderer: Renderer | undefined;
+
+async function renderSet(cages: HangarCage[]): Promise<Scene> {
+  renderer = await ReactThreeTestRenderer.create(
+    <HangarSet cages={cages} palette={readDeckPalette()} />,
+  );
+  return renderer.scene.instance as Scene;
+}
+
+function getObject<T extends Object3D>(scene: Scene, name: string): T {
+  const object = scene.getObjectByName(name);
+  if (object == null) throw new Error(`No object named '${name}'`);
+  return object as T;
+}
+
+function findByNamePrefix(scene: Scene, prefix: string): Object3D[] {
+  const found: Object3D[] = [];
+  scene.traverse((object) => {
+    if (object.name.startsWith(prefix)) found.push(object);
+  });
+  return found;
+}
+
+function instancePosition(mesh: InstancedMesh, index: number): Vector3 {
+  const matrix = new Matrix4();
+  mesh.getMatrixAt(index, matrix);
+  return new Vector3().setFromMatrixPosition(matrix);
+}
+
+describe('HangarSet', () => {
+  // NOTE: the test renderer calls React's `act` directly, which warns unless the
+  // environment says it supports `act` (Testing Library sets this only inside its own).
+  // `setupTests` unstubs it after each test.
+  beforeEach(() => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  });
+
+  afterEach(async () => {
+    await renderer?.unmount();
+    renderer = undefined;
+  });
+
+  describe('with a full deck', () => {
+    it('draws one cage frame per cage, at its slot', async () => {
+      const scene = await renderSet(mockHangarCages);
+      const frames = getObject<InstancedMesh>(scene, 'cage-frames');
+      const slots = cageSlots(mockHangarCages.length);
+
+      expect(frames.count).toBe(24);
+      expect(
+        instancePosition(frames, 7).distanceTo(new Vector3(...slots[7].position)),
+      ).toBeLessThan(1e-6);
+    });
+
+    it('lays a catwalk and a hazard stripe along each row', async () => {
+      const scene = await renderSet(mockHangarCages);
+
+      expect(getObject<InstancedMesh>(scene, 'catwalks').count).toBe(4);
+      expect(getObject<InstancedMesh>(scene, 'hazard-strips').count).toBe(4);
+      expect(getObject<InstancedMesh>(scene, 'hazard-bars').count).toBeGreaterThan(4);
+    });
+
+    it('builds the deck floor and its walls', async () => {
+      const scene = await renderSet(mockHangarCages);
+      const floor = getObject<Mesh>(scene, 'deck-floor');
+      const { depth, width } = deckExtents(24);
+
+      expect(floor.scale.x).toBeCloseTo(width);
+      expect(floor.scale.z).toBeCloseTo(depth);
+      for (const wall of ['deck-wall-back', 'deck-wall-left', 'deck-wall-right']) {
+        expect(getObject(scene, wall)).toBeDefined();
+      }
+    });
+
+    it('lights the deck with sodium lamps and a hemisphere fill', async () => {
+      const scene = await renderSet(mockHangarCages);
+      const palette = readDeckPalette();
+      const sodiumLights = findByNamePrefix(scene, 'sodium-light-') as PointLight[];
+
+      expect(sodiumLights).toHaveLength(8);
+      expect(`#${sodiumLights[0].color.getHexString()}`).toBe(palette.sodium);
+      expect(getObject<HemisphereLight>(scene, 'hemisphere-light').isLight).toBe(true);
+      expect(getObject(scene, 'ambient-light')).toBeDefined();
+    });
+
+    it('hangs the crane over the deck', async () => {
+      const scene = await renderSet(mockHangarCages);
+      const crane = getObject(scene, 'crane');
+
+      expect(crane.children.map(({ name }) => name)).toEqual([
+        'crane-rail-left',
+        'crane-rail-right',
+        'crane-bridge',
+        'crane-hoist',
+        'crane-cable',
+      ]);
+    });
+
+    it('frames the deck with its camera', async () => {
+      const scene = await renderSet(mockHangarCages);
+
+      expect(getObject(scene, 'deck-camera').position.z).toBeGreaterThan(
+        deckExtents(24).depth / 2,
+      );
+    });
+  });
+
+  describe('with a cage in each state', () => {
+    it('stands a placeholder only in ready cages, scaled to the height', async () => {
+      const scene = await renderSet(mockSmallHangarCages);
+      const placeholders = findByNamePrefix(scene, 'mech-placeholder-') as Mesh[];
+      const zaku = getObject<Mesh>(scene, 'mech-placeholder-ms-06-zaku-ii');
+
+      expect(placeholders.map(({ name }) => name)).toEqual([
+        'mech-placeholder-rx-78-2-gundam',
+        'mech-placeholder-ms-06-zaku-ii',
+      ]);
+      expect(zaku.scale.y).toBeCloseTo(toSceneUnits(17.5));
+      expect(zaku.position.y).toBeCloseTo(toSceneUnits(17.5) / 2);
+      expect(zaku.position.x).toBeCloseTo(cageSlots(5)[1].position[0]);
+      expect(zaku.material).toBe(placeholders[0].material);
+    });
+
+    it('lights a lamp on each cage that is not ready, coloured by its status', async () => {
+      const scene = await renderSet(mockSmallHangarCages);
+      const palette = readDeckPalette();
+      const lamps = findByNamePrefix(scene, 'cage-lamp-') as Mesh[];
+      const lampState = (lamp: Mesh) => [
+        lamp.name,
+        lamp.userData.status,
+        `#${(lamp.material as MeshBasicMaterial).color.getHexString()}`,
+      ];
+
+      expect(lamps.map(lampState)).toEqual([
+        ['cage-lamp-msm-07-zgok', 'pending', palette.lampPending],
+        ['cage-lamp-ms-09-dom', 'offline', palette.lampOffline],
+        ['cage-lamp-rgm-79-gm', 'no-data', palette.lampNoData],
+      ]);
+    });
+
+    it('shows neither a placeholder nor a lamp for a ready cage with no height', async () => {
+      const scene = await renderSet([createHangarCageMock({ heightM: undefined })]);
+
+      expect(findByNamePrefix(scene, 'mech-placeholder-')).toEqual([]);
+      expect(findByNamePrefix(scene, 'cage-lamp-')).toEqual([]);
+      expect(getObject<InstancedMesh>(scene, 'cage-frames').count).toBe(1);
+    });
+  });
+
+  describe('when the cages change', () => {
+    it('redraws the deck for the new count', async () => {
+      const scene = await renderSet(mockSmallHangarCages);
+
+      await renderer?.update(
+        <HangarSet cages={mockHangarCages} palette={readDeckPalette()} />,
+      );
+
+      expect(getObject<InstancedMesh>(scene, 'cage-frames').count).toBe(24);
+      expect(getObject<InstancedMesh>(scene, 'catwalks').count).toBe(4);
+    });
+  });
+});

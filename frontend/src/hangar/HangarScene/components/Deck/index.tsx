@@ -1,0 +1,99 @@
+import { useMemo } from 'react';
+import type { Material } from 'three';
+
+import {
+  CAGE_SIZE_M,
+  type DeckExtents,
+  type InstanceTransform,
+  toSceneUnits,
+  UNIT_BOX_GEOMETRY,
+  useInstanceTransforms,
+  WALL_HEIGHT_M,
+} from '@/hangar/utils';
+
+const FLOOR_THICKNESS = toSceneUnits(1);
+const WALL_THICKNESS = toSceneUnits(1.5);
+const STRIPE_DEPTH = toSceneUnits(1.6);
+const STRIPE_LIFT = toSceneUnits(0.02);
+const BAR_PITCH = toSceneUnits(2.4);
+const BAR_WIDTH = toSceneUnits(0.7);
+
+export type DeckProps = {
+  extents: DeckExtents;
+  materials: { floor: Material; hazard: Material; hazardInk: Material; wall: Material };
+};
+
+/**
+ * @description The deck floor, its back and side walls, and a yellow-and-black hazard
+ * stripe painted along the front of each row. The front stays open to the camera.
+ */
+export function Deck({ extents, materials }: DeckProps) {
+  const { depth, rowWidth, rowZs, width } = extents;
+  const wallHeight = toSceneUnits(WALL_HEIGHT_M);
+  const stripeZOffset = toSceneUnits(CAGE_SIZE_M.depth / 2 + 2);
+
+  const strips = useMemo(
+    () =>
+      rowZs.map((z): InstanceTransform => ({
+        position: [0, STRIPE_LIFT, z + stripeZOffset],
+        scale: [rowWidth, STRIPE_LIFT, STRIPE_DEPTH],
+      })),
+    [rowWidth, rowZs, stripeZOffset],
+  );
+  const bars = useMemo(() => {
+    const barCount = Math.floor(rowWidth / BAR_PITCH);
+    const firstX = -((barCount - 1) * BAR_PITCH) / 2;
+    return rowZs.flatMap((z) =>
+      Array.from({ length: barCount }, (_, index): InstanceTransform => ({
+        position: [firstX + index * BAR_PITCH, STRIPE_LIFT * 2, z + stripeZOffset],
+        // NOTE: a bar turned 45° spans the strip's depth when it is √2 times as long.
+        rotationY: Math.PI / 4,
+        scale: [STRIPE_DEPTH * Math.SQRT2, STRIPE_LIFT, BAR_WIDTH],
+      })),
+    );
+  }, [rowWidth, rowZs, stripeZOffset]);
+
+  const stripsRef = useInstanceTransforms(strips);
+  const barsRef = useInstanceTransforms(bars);
+
+  return (
+    <group name="deck">
+      <mesh
+        geometry={UNIT_BOX_GEOMETRY}
+        material={materials.floor}
+        name="deck-floor"
+        position={[0, -FLOOR_THICKNESS / 2, 0]}
+        scale={[width, FLOOR_THICKNESS, depth]}
+      />
+      <mesh
+        geometry={UNIT_BOX_GEOMETRY}
+        material={materials.wall}
+        name="deck-wall-back"
+        position={[0, wallHeight / 2, -depth / 2]}
+        scale={[width, wallHeight, WALL_THICKNESS]}
+      />
+      {[-1, 1].map((side) => (
+        <mesh
+          geometry={UNIT_BOX_GEOMETRY}
+          key={`wall-${side}`}
+          material={materials.wall}
+          name={side < 0 ? 'deck-wall-left' : 'deck-wall-right'}
+          position={[(side * width) / 2, wallHeight / 2, 0]}
+          scale={[WALL_THICKNESS, wallHeight, depth]}
+        />
+      ))}
+      <instancedMesh
+        args={[UNIT_BOX_GEOMETRY, undefined, strips.length]}
+        material={materials.hazard}
+        name="hazard-strips"
+        ref={stripsRef}
+      />
+      <instancedMesh
+        args={[UNIT_BOX_GEOMETRY, undefined, bars.length]}
+        material={materials.hazardInk}
+        name="hazard-bars"
+        ref={barsRef}
+      />
+    </group>
+  );
+}

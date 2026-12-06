@@ -56,3 +56,19 @@ export function stubWebGL2(isSupported: boolean): {
     );
   return { getContext, loseContext };
 }
+
+/**
+ * @description Stubs `ResizeObserver`, which jsdom lacks and R3F's `<Canvas>` needs to
+ * mount. It never reports a size, so the canvas stays 0 × 0 and R3F never creates a
+ * WebGL renderer. `setupTests` unstubs it after each test.
+ */
+export function stubResizeObserver(): void {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      disconnect() {}
+      observe() {}
+      unobserve() {}
+    },
+  );
+}
