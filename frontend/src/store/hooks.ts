@@ -176,11 +176,11 @@ export function resetDetailsInFlight(): void {
  * @returns each of `slugs` mapped to its state: `undefined` while it waits in the queue,
  * then `requestInProgress` while loading, an `errorMessage` once failed, or a `detail`
  * once loaded. Slugs not in `slugs` are left out.
- * @note The queue is keyed on the slugs' joined value, not the array, so a new array
- * with the same slugs keeps it running. Unmounting, or a new slug list, aborts it: no
- * new request starts, and those in flight finish into the store under their own slugs
- * (as `useCatalogDetail`), holding their slots in the next queue (this mount's or a
- * later one's) so the cap still holds.
+ * @note The queue is keyed on the slug list as JSON, not the array, so a new array
+ * with the same slugs in the same order keeps it running. Unmounting, or a new slug
+ * list, aborts it: no new request starts, and those in flight finish into the store
+ * under their own slugs (as `useCatalogDetail`), holding their slots in the next queue
+ * (this mount's or a later one's) so the cap still holds.
  * Each queued slug is checked against the latest state just before its request starts,
  * so a new list never refetches a slug the old queue started.
  * `fetchDetail` must be stable (module-level), or every render restarts the queue.
@@ -198,17 +198,18 @@ export function useCatalogDetails<Detail>({
 }): Partial<DetailsBySlug<Detail>> {
   const { appDispatch, appState } = useAppStore();
   const detailsBySlug = selectDetails(appState);
-  // NOTE: slugs are URL-safe, so a space never occurs inside one.
-  const slugKey = slugs.join(' ');
+  const slugsKey = JSON.stringify(slugs);
   const isStored = useEffectEvent((slug: string) => detailsBySlug[slug] !== undefined);
+  // NOTE: the effect restarts on `slugsKey`, and reads the slugs of the render that
+  // changed it through this event.
+  const readQueuedSlugs = useEffectEvent(() => new Set(slugs));
 
   useEffect(() => {
     const controller = new AbortController();
     // NOTE: requests an aborted queue left running (in this mount or an unmounted one)
     // hold the first slots, so a new queue never has more than `limit` in flight at once.
     const heldSlots = [...detailsInFlight.values()].map((request) => () => request);
-    const queuedSlugs = new Set(slugKey === '' ? [] : slugKey.split(' '));
-    const fetches = [...queuedSlugs].map((slug) => () => {
+    const fetches = [...readQueuedSlugs()].map((slug) => () => {
       if (isStored(slug)) return Promise.resolve();
       const request = fetchDetail({ dispatch: appDispatch, slug }).finally(() => {
         // NOTE: only this request's own entry, never a newer one for the same slug.
@@ -224,7 +225,7 @@ export function useCatalogDetails<Detail>({
       },
     );
     return () => controller.abort();
-  }, [appDispatch, fetchDetail, limit, slugKey]);
+  }, [appDispatch, fetchDetail, limit, slugsKey]);
 
   return Object.fromEntries(slugs.map((slug) => [slug, detailsBySlug[slug]]));
 }
