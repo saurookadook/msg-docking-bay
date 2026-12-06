@@ -2,7 +2,7 @@ import { HANGAR_GATE_MESSAGES, HANGAR_NOTICE_SS_KEY } from '@/constants';
 import type { HangarGateReason, Nullable } from '@/types';
 
 import { sharedLog } from './logger';
-import { safeParseJSON } from './safeParseJSON';
+import { clearStoredValue, readStoredValue, storeValue } from './storedValue';
 
 const logger = sharedLog.getLogger('hangarNotice');
 
@@ -19,12 +19,13 @@ function isHangarGateReason(value: unknown): value is HangarGateReason {
  * is still in wiki mode, only without the reason.
  */
 export function storeHangarNotice(reason: HangarGateReason): void {
-  try {
-    sessionStorage.setItem(HANGAR_NOTICE_SS_KEY, JSON.stringify(reason));
-  } catch (error) {
-    const err = error instanceof Error ? error : new Error(String(error));
-    logger.error('[storeHangarNotice] : Could not store the notice', reason, err);
-  }
+  storeValue({
+    key: HANGAR_NOTICE_SS_KEY,
+    logger,
+    logLabel: '[storeHangarNotice] : Could not store the notice',
+    storage: 'sessionStorage',
+    value: reason,
+  });
 }
 
 /**
@@ -36,14 +37,12 @@ export function storeHangarNotice(reason: HangarGateReason): void {
  * renders.
  */
 export function readHangarNotice(): Nullable<HangarGateReason> {
-  try {
-    const storedReason = safeParseJSON(
-      sessionStorage.getItem(HANGAR_NOTICE_SS_KEY) ?? '',
-    );
-    return isHangarGateReason(storedReason) ? storedReason : null;
-  } catch {
-    return null;
-  }
+  return readStoredValue({
+    fallback: null,
+    isValue: isHangarGateReason,
+    key: HANGAR_NOTICE_SS_KEY,
+    storage: 'sessionStorage',
+  });
 }
 
 /**
@@ -51,9 +50,5 @@ export function readHangarNotice(): Nullable<HangarGateReason> {
  * @note A failed removal (storage disabled) is ignored: there was nothing to read.
  */
 export function clearHangarNotice(): void {
-  try {
-    sessionStorage.removeItem(HANGAR_NOTICE_SS_KEY);
-  } catch {
-    // NOTE: storage that throws holds no notice to clear.
-  }
+  clearStoredValue({ key: HANGAR_NOTICE_SS_KEY, storage: 'sessionStorage' });
 }

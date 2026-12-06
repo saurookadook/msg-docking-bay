@@ -15,3 +15,4 @@ export * from './safeFetch';
 export * from './safeParseJSON';
 export * from './shiftStorage';
 export * from './slugify';
+export * from './storedValue';

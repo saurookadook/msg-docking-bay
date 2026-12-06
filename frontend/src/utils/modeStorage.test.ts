@@ -47,16 +47,12 @@ describe('modeStorage', () => {
       expect(() => storeMode('wiki')).not.toThrow();
     });
 
-    it.each([
-      ['an Error', new Error('Quota exceeded')],
-      ['a DOMException', new DOMException('Quota exceeded', 'QuotaExceededError')],
-      ['a non-Error value', 'storage disabled'],
-    ])('logs %s that localStorage throws as an Error', (_kind, thrown) => {
+    it('logs a failed write on its own logger', () => {
       const errorSpy = vi
         .spyOn(sharedLog.getLogger('modeStorage'), 'error')
         .mockImplementation(() => {});
       vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-        throw thrown;
+        throw new DOMException('Quota exceeded', 'QuotaExceededError');
       });
 
       storeMode('hangar');

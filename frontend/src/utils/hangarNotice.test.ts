@@ -13,15 +13,12 @@ describe('hangarNotice', () => {
       expect(sessionStorage.getItem(HANGAR_NOTICE_SS_KEY)).toBe('"context-lost"');
     });
 
-    it.each([
-      ['an Error', new Error('Quota exceeded')],
-      ['a non-Error value', 'storage disabled'],
-    ])('logs %s that sessionStorage throws, without throwing', (_kind, thrown) => {
+    it('logs a failed write on its own logger, without throwing', () => {
       const errorSpy = vi
         .spyOn(sharedLog.getLogger('hangarNotice'), 'error')
         .mockImplementation(() => {});
       vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-        throw thrown;
+        throw new DOMException('Quota exceeded', 'QuotaExceededError');
       });
 
       expect(() => storeHangarNotice('reduced-motion')).not.toThrow();

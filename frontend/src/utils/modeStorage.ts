@@ -1,7 +1,8 @@
 import { MODE_LS_KEY, MODES } from '@/constants';
 import type { Mode } from '@/types';
+
 import { sharedLog } from './logger';
-import { safeParseJSON } from './safeParseJSON';
+import { readStoredValue, storeValue } from './storedValue';
 
 const logger = sharedLog.getLogger('modeStorage');
 
@@ -16,12 +17,12 @@ export function isMode(value: unknown): value is Mode {
  * or `localStorage` throws (storage disabled)
  */
 export function readStoredMode(): Mode {
-  try {
-    const storedMode = safeParseJSON(localStorage.getItem(MODE_LS_KEY) ?? '');
-    return isMode(storedMode) ? storedMode : 'wiki';
-  } catch {
-    return 'wiki';
-  }
+  return readStoredValue({
+    fallback: 'wiki',
+    isValue: isMode,
+    key: MODE_LS_KEY,
+    storage: 'localStorage',
+  });
 }
 
 /**
@@ -30,10 +31,11 @@ export function readStoredMode(): Mode {
  * still applies for this visit.
  */
 export function storeMode(mode: Mode): void {
-  try {
-    localStorage.setItem(MODE_LS_KEY, JSON.stringify(mode));
-  } catch (error) {
-    const err = error instanceof Error ? error : new Error(String(error));
-    logger.error('[storeMode] : Could not store the mode', mode, err);
-  }
+  storeValue({
+    key: MODE_LS_KEY,
+    logger,
+    logLabel: '[storeMode] : Could not store the mode',
+    storage: 'localStorage',
+    value: mode,
+  });
 }
