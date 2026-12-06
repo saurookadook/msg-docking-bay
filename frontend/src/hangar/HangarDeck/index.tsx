@@ -42,7 +42,7 @@ export type HangarDeckProps = Omit<
   'children' | 'id'
 > & {
   /** @description Called when the browser takes the scene's WebGL context away. */
-  onContextLost?: () => void;
+  onContextLost: () => void;
 };
 
 /**

@@ -24,6 +24,7 @@ describe('HangarScene', () => {
         label="Deck"
         className="deck"
         id="hangar"
+        onContextLost={vi.fn()}
       />,
     );
     const wrapper = container.querySelector('#hangar');
@@ -34,7 +35,7 @@ describe('HangarScene', () => {
 
   it('names its canvas as an image', () => {
     const { container } = render(
-      <HangarScene cages={mockSmallHangarCages} label="Deck" />,
+      <HangarScene cages={mockSmallHangarCages} label="Deck" onContextLost={vi.fn()} />,
     );
 
     expect(screen.getByRole('img', { name: 'Deck' })).toBe(getCanvas(container));
@@ -43,10 +44,16 @@ describe('HangarScene', () => {
 
   it('renames its canvas when the label changes', () => {
     const { container, rerender } = render(
-      <HangarScene cages={mockSmallHangarCages} label="Deck" />,
+      <HangarScene cages={mockSmallHangarCages} label="Deck" onContextLost={vi.fn()} />,
     );
 
-    rerender(<HangarScene cages={mockSmallHangarCages} label="Deck 02" />);
+    rerender(
+      <HangarScene
+        cages={mockSmallHangarCages}
+        label="Deck 02"
+        onContextLost={vi.fn()}
+      />,
+    );
 
     expect(screen.getByRole('img', { name: 'Deck 02' })).toBe(getCanvas(container));
   });
@@ -65,16 +72,6 @@ describe('HangarScene', () => {
       getCanvas(container).dispatchEvent(new Event('webglcontextlost'));
 
       expect(onContextLost).toHaveBeenCalledOnce();
-    });
-
-    it("does nothing without 'onContextLost'", () => {
-      const { container } = render(
-        <HangarScene cages={mockSmallHangarCages} label="Deck" />,
-      );
-
-      expect(() =>
-        getCanvas(container).dispatchEvent(new Event('webglcontextlost')),
-      ).not.toThrow();
     });
 
     it('ignores a context lost after the scene left the page, as on unmount', () => {

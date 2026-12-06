@@ -23,13 +23,19 @@ import { HangarDeck, type HangarDeckProps } from '.';
 function renderDeck({
   initialEntry = '/',
   initialState,
+  onContextLost = vi.fn(),
   ...deckProps
-}: HangarDeckProps & {
+}: Partial<HangarDeckProps> & {
   initialEntry?: string;
   initialState?: AppState;
 } = {}) {
   const router = createMemoryRouter(
-    [{ path: '*', element: <HangarDeck {...deckProps} /> }],
+    [
+      {
+        path: '*',
+        element: <HangarDeck onContextLost={onContextLost} {...deckProps} />,
+      },
+    ],
     { initialEntries: [initialEntry] },
   );
   return render(
@@ -211,9 +217,8 @@ describe('HangarDeck', () => {
 
     await findCageItems();
     screen
-      .getByRole('figure')
-      .querySelector('canvas')
-      ?.dispatchEvent(new Event('webglcontextlost'));
+      .getByRole('img', { name: 'MS deck 01: 24 cages' })
+      .dispatchEvent(new Event('webglcontextlost'));
 
     expect(onContextLost).toHaveBeenCalledOnce();
   });

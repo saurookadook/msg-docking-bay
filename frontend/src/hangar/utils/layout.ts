@@ -45,7 +45,6 @@ export const CATWALK_HEIGHT_M = metres(12);
 export const SODIUM_LIGHT_HEIGHT_M = metres(30);
 
 export type CageSlot = {
-  index: number;
   row: number;
   column: number;
   /** @description The centre of the cage's floor, in scene units. */
@@ -96,7 +95,7 @@ export function cageSlots(count: number): CageSlot[] {
     const row = Math.floor(index / HANGAR_ROW_SIZE);
     const column = index % HANGAR_ROW_SIZE;
     const x = toSceneUnits(metres((column - (columns - 1) / 2) * CAGE_SPACING_M));
-    return { index, row, column, position: [x, 0, rowZs[row]] };
+    return { row, column, position: [x, 0, rowZs[row]] };
   });
 }
 
