@@ -43,7 +43,7 @@ export type HangarDeckProps = Omit<React.HTMLAttributes<HTMLElement>, 'children'
 
 /**
  * @description The hangar deck: the first 24 suits, each in its cage at its height,
- * loaded `limit` details at a time. The scene is an image to assistive technology; the
+ * loaded four details at a time. The scene is an image to assistive technology; the
  * caption lists every cage, with a link to its suit, and shows once focus enters it.
  * @note The suits list slice is shared with the suits roster, and a new request keeps
  * the stored rows until its own arrive. So the deck shows the stored page only when it

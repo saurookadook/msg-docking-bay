@@ -2,7 +2,6 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
 
-import { resetDetailsInFlight } from '@/store';
 import { sharedLog } from '@/utils';
 
 import { stubWebGL2 } from './browserStubs';
@@ -18,7 +17,7 @@ beforeEach(() => {
   stubWebGL2(false);
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
   vi.clearAllMocks();
   vi.restoreAllMocks();
@@ -30,6 +29,9 @@ afterEach(() => {
   sessionStorage.clear();
   delete document.documentElement.dataset.shift;
   // NOTE: the detail queue's in-flight requests live at module scope, so a request a
-  // test left pending would hold a slot in the next one.
+  // test left pending would hold a slot in the next one. Imported here, not at the top:
+  // a static import would load the store before a test file's `vi.mock` could replace
+  // a module the store imports.
+  const { resetDetailsInFlight } = await import('@/store');
   resetDetailsInFlight();
 });

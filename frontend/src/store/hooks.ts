@@ -147,7 +147,7 @@ export function useCatalogDetail<Detail>({
   return detailState;
 }
 
-/** @description How many detail requests `useCatalogDetails` runs at once by default. */
+/** @description How many detail requests `useCatalogDetails` runs at once. */
 const CATALOG_DETAILS_LIMIT = 4;
 
 /**
@@ -170,9 +170,10 @@ export function resetDetailsInFlight(): void {
 }
 
 /**
- * @description Loads the details for every slug in `slugs`, `limit` requests at a time,
- * and returns their states keyed by slug. A slug whose detail is already stored (loaded,
- * loading or failed) is not fetched again, nor is a slug listed twice.
+ * @description Loads the details for every slug in `slugs`, `CATALOG_DETAILS_LIMIT` (4)
+ * requests at a time, and returns their states keyed by slug. A slug whose detail is
+ * already stored (loaded, loading or failed) is not fetched again, nor is a slug listed
+ * twice.
  * @returns each of `slugs` mapped to its state: `undefined` while it waits in the queue,
  * then `requestInProgress` while loading, an `errorMessage` once failed, or a `detail`
  * once loaded. Slugs not in `slugs` are left out.
@@ -187,12 +188,10 @@ export function resetDetailsInFlight(): void {
  */
 export function useCatalogDetails<Detail>({
   fetchDetail,
-  limit = CATALOG_DETAILS_LIMIT,
   selectDetails,
   slugs,
 }: {
   fetchDetail: (args: BaseAction & { slug: string }) => Promise<void>;
-  limit?: number;
   selectDetails: (appState: AppState) => DetailsBySlug<Detail>;
   slugs: readonly string[];
 }): Partial<DetailsBySlug<Detail>> {
@@ -207,7 +206,8 @@ export function useCatalogDetails<Detail>({
   useEffect(() => {
     const controller = new AbortController();
     // NOTE: requests an aborted queue left running (in this mount or an unmounted one)
-    // hold the first slots, so a new queue never has more than `limit` in flight at once.
+    // hold the first slots, so a new queue never has more than `CATALOG_DETAILS_LIMIT`
+    // in flight at once.
     const heldSlots = [...detailsInFlight.values()].map((request) => () => request);
     const fetches = [...readQueuedSlugs()].map((slug) => () => {
       if (isStored(slug)) return Promise.resolve();
@@ -219,13 +219,15 @@ export function useCatalogDetails<Detail>({
       return request;
     });
     const tasks = [...heldSlots, ...fetches];
-    void runWithConcurrency({ limit, signal: controller.signal, tasks }).catch(
-      (error: unknown) => {
-        logger.error('[useCatalogDetails] : The detail queue failed to run', error);
-      },
-    );
+    void runWithConcurrency({
+      limit: CATALOG_DETAILS_LIMIT,
+      signal: controller.signal,
+      tasks,
+    }).catch((error: unknown) => {
+      logger.error('[useCatalogDetails] : The detail queue failed to run', error);
+    });
     return () => controller.abort();
-  }, [appDispatch, fetchDetail, limit, slugsKey]);
+  }, [appDispatch, fetchDetail, slugsKey]);
 
   return Object.fromEntries(slugs.map((slug) => [slug, detailsBySlug[slug]]));
 }

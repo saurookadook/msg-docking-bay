@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { makeMirageServer } from '@/__mocks__/mirageServer';
 import { mockMobileSuitDetails, mockMobileSuits } from '@/__mocks__/mobileSuitMocks';
-import { safeFetch, sharedLog } from '@/utils';
+import { runWithConcurrency, safeFetch, sharedLog } from '@/utils';
 import { requestPathsFor, stubMatchMedia, stubWebGL2 } from '@/utils/testing';
 
 import { AppStoreProvider } from './AppStoreProvider';
@@ -13,6 +13,17 @@ import type { DetailsBySlug } from './catalogList';
 import { useCatalogDetails, useHangarGate } from './hooks';
 import { fetchMobileSuit } from './mobile-suits/actions';
 import { initialAppState, type AppState } from './reducer';
+
+// NOTE: with its limit fixed, nothing the detail queue is given makes
+// `runWithConcurrency` reject, so the queue's failure log is reachable only through a
+// module mock. It runs the real implementation unless a test overrides it once.
+vi.mock('@/utils', async (importOriginal) => {
+  const actualUtils = await importOriginal<typeof import('@/utils')>();
+  return {
+    ...actualUtils,
+    runWithConcurrency: vi.fn(actualUtils.runWithConcurrency),
+  };
+});
 
 const selectMobileSuitDetails = (appState: AppState) =>
   appState.mobileSuits.detailsBySlug;
@@ -54,18 +65,15 @@ function spyOnDetailRequests() {
 /** @description Renders `useCatalogDetails` for mobile suits in the real store. */
 function renderCatalogDetails({
   initialState,
-  limit,
   slugs,
 }: {
   initialState?: AppState;
-  limit?: number;
   slugs: readonly string[];
 }) {
   return renderHook(
     (props: { slugs: readonly string[] }) =>
       useCatalogDetails({
         fetchDetail: fetchMobileSuit,
-        limit,
         selectDetails: selectMobileSuitDetails,
         slugs: props.slugs,
       }),
@@ -115,19 +123,6 @@ describe('store hooks', () => {
         detail: null,
         isNotFound: true,
       });
-    });
-
-    it('runs `limit` requests at a time when given one', async () => {
-      server = makeMirageServer({ environment: 'test' });
-      const { detailPaths, maxRunningCount } = spyOnDetailRequests();
-
-      const { result } = renderCatalogDetails({ limit: 2, slugs: mockQueuedSlugs });
-
-      expect(detailPaths()).toHaveLength(2);
-      await waitFor(() =>
-        expect(result.current['unknown-suit-b']?.requestInProgress).toBe(false),
-      );
-      expect(maxRunningCount()).toBe(2);
     });
 
     it('does not refetch a slug already in the store', async () => {
@@ -280,21 +275,22 @@ describe('store hooks', () => {
       });
     });
 
-    describe('when the limit is not a positive integer', () => {
-      it('logs the error and fetches nothing', async () => {
+    describe('when the queue fails to run', () => {
+      it('logs the error', async () => {
         server = makeMirageServer({ environment: 'test' });
-        const { detailPaths } = spyOnDetailRequests();
+        const queueError = new Error('The queue broke');
+        vi.mocked(runWithConcurrency).mockRejectedValueOnce(queueError);
         const errorSpy = vi
           .spyOn(sharedLog.getLogger('storeHooks'), 'error')
           .mockImplementation(() => undefined);
 
-        renderCatalogDetails({ limit: 0, slugs: mockQueuedSlugs });
-        await flushPromises();
+        renderCatalogDetails({ slugs: mockQueuedSlugs });
 
-        expect(detailPaths()).toEqual([]);
-        expect(errorSpy).toHaveBeenCalledWith(
-          '[useCatalogDetails] : The detail queue failed to run',
-          expect.any(Error),
+        await waitFor(() =>
+          expect(errorSpy).toHaveBeenCalledWith(
+            '[useCatalogDetails] : The detail queue failed to run',
+            queueError,
+          ),
         );
       });
     });
