@@ -5,7 +5,7 @@ description = "The msg-docking-bay FastAPI service."
 requires-python = ">=3.14"
 dependencies = [
     "alembic>=1.20,<1.21",
-    "fastapi[standard]>=0.143.0,<0.144",
+    "fastapi[standard]>=0.143.0,<0.166",
     "psycopg[binary]>=3.3",
     "pydantic>=2.14.0,<2.15",
     "rich>=15.0.0",
