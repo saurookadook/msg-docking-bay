@@ -146,6 +146,8 @@ Each lists the wiki's sections; ✅ = data available now, ⏳ = shown as an empt
   hangar is stored, the mode is `wiki`, and a stand-in `Toast` gives the reason. Until F8/F9,
   only `/` has a hangar view; other routes show the wiki page under a "Hangar view for this
   bay is offline" notice. `?view=` is stored as the preference, then removed from the URL.
+  _As built (F7):_ a mode switch reloads the page, and a drop forced by the gate carries its
+  reason across the reload in sessionStorage.
 - **Scene kit** (`src/hangar/`): deck floor/walls with hazard decals, instanced cages and catwalks,
   overhead crane on a rail, sodium point lights + baked-feel ambient, volumetric-ish beams via cheap
   cone sprites, rotating beacons, floating dust. Postprocessing bloom for holograms (optional, behind
@@ -216,7 +218,7 @@ Frontend:
 - [ ] **F5** `feat(frontend): add the deck search terminal` — `Ctrl/⌘+K` overlay + `/search` page
   and the status bar's key hint (needs BE-1).
 - [ ] **F6** `feat(frontend): add compare and random sortie`.
-- [ ] **F7** `feat(frontend): add hangar mode scene` — lazy R3F chunk, WebGL gate, mode toggle
+- [x] **F7** `feat(frontend): add hangar mode scene` — lazy R3F chunk, WebGL gate, mode toggle
   (`mode` in the `preferences` store slice F1 adds),
   deck/cage/crane/lighting, placeholder mech boxes.
   Plan: [`hangar-mode-scene.md`](hangar-mode-scene.md).
