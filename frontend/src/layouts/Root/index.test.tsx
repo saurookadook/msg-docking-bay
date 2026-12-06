@@ -234,7 +234,9 @@ describe('Root', () => {
       await waitFor(() => expect(reload).toHaveBeenCalledOnce());
       expect(localStorage.getItem(MODE_LS_KEY)).toBe('"wiki"');
       expect(sessionStorage.getItem(HANGAR_NOTICE_SS_KEY)).toBe('"reduced-motion"');
-      expect(screen.queryByText(BAY_NOTICE)).toBeNull();
+      // NOTE: the drop reloads in the same effect that dispatches wiki mode, so the
+      // reload can be seen before React commits the render that removes the notice.
+      await waitFor(() => expect(screen.queryByText(BAY_NOTICE)).toBeNull());
     });
   });
 });
