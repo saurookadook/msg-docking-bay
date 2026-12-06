@@ -122,6 +122,22 @@ describe('runWithConcurrency', () => {
       );
     });
 
+    it('logs a rejection that is not an Error as one', async () => {
+      const errorSpy = vi
+        .spyOn(sharedLog.getLogger('runWithConcurrency'), 'error')
+        .mockImplementation(() => undefined);
+      const rejectingTask = vi
+        .fn<() => Promise<void>>()
+        .mockRejectedValue('task failed');
+
+      await runWithConcurrency({ limit: 1, tasks: [rejectingTask] });
+
+      expect(errorSpy).toHaveBeenCalledWith(
+        '[runWithConcurrency] : A task rejected; the queue goes on',
+        new Error('task failed'),
+      );
+    });
+
     it('treats a task that throws as one that rejected', async () => {
       vi.spyOn(sharedLog.getLogger('runWithConcurrency'), 'error').mockImplementation(
         () => undefined,

@@ -224,7 +224,8 @@ export function useCatalogDetails<Detail>({
       signal: controller.signal,
       tasks,
     }).catch((error: unknown) => {
-      logger.error('[useCatalogDetails] : The detail queue failed to run', error);
+      const err = error instanceof Error ? error : new Error(String(error));
+      logger.error('[useCatalogDetails] : The detail queue failed to run', err);
     });
     return () => controller.abort();
   }, [appDispatch, fetchDetail, slugsKey]);

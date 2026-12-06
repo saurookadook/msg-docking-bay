@@ -293,6 +293,23 @@ describe('store hooks', () => {
           ),
         );
       });
+
+      it('logs a rejection that is not an Error as one', async () => {
+        server = makeMirageServer({ environment: 'test' });
+        vi.mocked(runWithConcurrency).mockRejectedValueOnce('The queue broke');
+        const errorSpy = vi
+          .spyOn(sharedLog.getLogger('storeHooks'), 'error')
+          .mockImplementation(() => undefined);
+
+        renderCatalogDetails({ slugs: mockQueuedSlugs });
+
+        await waitFor(() =>
+          expect(errorSpy).toHaveBeenCalledWith(
+            '[useCatalogDetails] : The detail queue failed to run',
+            new Error('The queue broke'),
+          ),
+        );
+      });
     });
   });
 

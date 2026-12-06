@@ -40,10 +40,8 @@ export async function runWithConcurrency({
       try {
         await task();
       } catch (error) {
-        logger.error(
-          '[runWithConcurrency] : A task rejected; the queue goes on',
-          error,
-        );
+        const err = error instanceof Error ? error : new Error(String(error));
+        logger.error('[runWithConcurrency] : A task rejected; the queue goes on', err);
       }
     }
   }
