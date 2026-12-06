@@ -1,5 +1,10 @@
 import { useEffect, useMemo } from 'react';
-import { MeshBasicMaterial, MeshStandardMaterial, type Color } from 'three';
+import {
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  type Color,
+  type Material,
+} from 'three';
 
 import type { CageLampStatus, DeckPalette } from '@/hangar/types';
 
@@ -13,6 +18,11 @@ export type SceneMaterials = {
   placeholder: MeshStandardMaterial;
   lamps: Record<CageLampStatus, MeshBasicMaterial>;
 };
+
+/** @description Every material in `materials`, surfaces then lamps, each once. */
+export function listSceneMaterials({ lamps, ...surfaces }: SceneMaterials): Material[] {
+  return [...Object.values(surfaces), ...Object.values(lamps)];
+}
 
 /** @description An unlit lamp colour, so the bulb reads as glowing in any light. */
 const lamp = (color: Color) => new MeshBasicMaterial({ color, toneMapped: false });
@@ -52,10 +62,7 @@ export function useSceneMaterials(palette: DeckPalette): SceneMaterials {
 
   useEffect(
     () => () => {
-      const { lamps, ...surfaces } = materials;
-      for (const material of [...Object.values(surfaces), ...Object.values(lamps)]) {
-        material.dispose();
-      }
+      for (const material of listSceneMaterials(materials)) material.dispose();
     },
     [materials],
   );

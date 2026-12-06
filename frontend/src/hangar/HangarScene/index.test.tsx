@@ -2,15 +2,9 @@ import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { mockSmallHangarCages } from '@/__mocks__/hangarMocks';
-import { stubResizeObserver } from '@/utils/testing';
+import { getCanvas, stubResizeObserver } from '@/utils/testing';
 
 import { HangarScene } from '.';
-
-function getCanvas(container: HTMLElement): HTMLCanvasElement {
-  const canvas = container.querySelector('canvas');
-  if (canvas == null) throw new Error('No canvas rendered');
-  return canvas;
-}
 
 describe('HangarScene', () => {
   beforeEach(() => {

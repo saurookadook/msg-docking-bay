@@ -13,11 +13,23 @@ import type { DetailState } from '@/store';
 import { metres } from './layout';
 import { cageReadout, toCages } from './toCages';
 
-function loaded(detail: MobileSuitDetailEntity): DetailState<MobileSuitDetailEntity> {
-  return { detail, errorMessage: null, isNotFound: false, requestInProgress: false };
+/**
+ * @description An idle detail state (no detail, no error, no request in flight), with
+ * `overrides` applied over it.
+ */
+function detailStateWith(
+  overrides: Partial<DetailState<MobileSuitDetailEntity>>,
+): DetailState<MobileSuitDetailEntity> {
+  return {
+    detail: null,
+    errorMessage: null,
+    isNotFound: false,
+    requestInProgress: false,
+    ...overrides,
+  };
 }
 
-const noHeightSheet = {
+const mockNoHeightSheet = {
   ...mockRx782GundamBaseSheet,
   head_height_m: null,
   overall_height_m: null,
@@ -48,12 +60,7 @@ describe('toCages', () => {
       const [cage] = toCages({
         cards: [mockRx782Gundam],
         detailsBySlug: {
-          [mockRx782Gundam.slug]: {
-            detail: null,
-            errorMessage: null,
-            isNotFound: false,
-            requestInProgress: true,
-          },
+          [mockRx782Gundam.slug]: detailStateWith({ requestInProgress: true }),
         },
       });
 
@@ -64,12 +71,10 @@ describe('toCages', () => {
       const [cage] = toCages({
         cards: [mockRx782Gundam],
         detailsBySlug: {
-          [mockRx782Gundam.slug]: {
-            detail: null,
+          [mockRx782Gundam.slug]: detailStateWith({
             errorMessage: 'Not found',
             isNotFound: true,
-            requestInProgress: false,
-          },
+          }),
         },
       });
 
@@ -80,12 +85,14 @@ describe('toCages', () => {
       const [cage] = toCages({
         cards: [mockRx782Gundam],
         detailsBySlug: {
-          [mockRx782Gundam.slug]: loaded({
-            ...mockRx782GundamDetail,
-            spec_sheets: [
-              { ...noHeightSheet, head_height_m: 17, overall_height_m: 18.5 },
-              { ...noHeightSheet, overall_height_m: 22 },
-            ],
+          [mockRx782Gundam.slug]: detailStateWith({
+            detail: {
+              ...mockRx782GundamDetail,
+              spec_sheets: [
+                { ...mockNoHeightSheet, head_height_m: 17, overall_height_m: 18.5 },
+                { ...mockNoHeightSheet, overall_height_m: 22 },
+              ],
+            },
           }),
         },
       });
@@ -96,7 +103,9 @@ describe('toCages', () => {
     it('falls back to the head height', () => {
       const [cage] = toCages({
         cards: [mockRx782Gundam],
-        detailsBySlug: { [mockRx782Gundam.slug]: loaded(mockRx782GundamDetail) },
+        detailsBySlug: {
+          [mockRx782Gundam.slug]: detailStateWith({ detail: mockRx782GundamDetail }),
+        },
       });
 
       expect(cage).toMatchObject({ heightM: 18, status: 'ready' });
@@ -106,9 +115,11 @@ describe('toCages', () => {
       const [cage] = toCages({
         cards: [mockRx782Gundam],
         detailsBySlug: {
-          [mockRx782Gundam.slug]: loaded({
-            ...mockRx782GundamDetail,
-            spec_sheets: [noHeightSheet, mockRx782GundamBaseSheet],
+          [mockRx782Gundam.slug]: detailStateWith({
+            detail: {
+              ...mockRx782GundamDetail,
+              spec_sheets: [mockNoHeightSheet, mockRx782GundamBaseSheet],
+            },
           }),
         },
       });
@@ -121,7 +132,9 @@ describe('toCages', () => {
       const [cage] = toCages({
         cards: [mockRx782Gundam],
         detailsBySlug: {
-          [mockRx782Gundam.slug]: loaded({ ...mockRx782GundamDetail, spec_sheets: [] }),
+          [mockRx782Gundam.slug]: detailStateWith({
+            detail: { ...mockRx782GundamDetail, spec_sheets: [] },
+          }),
         },
       });
 

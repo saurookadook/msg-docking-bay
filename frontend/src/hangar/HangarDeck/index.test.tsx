@@ -4,12 +4,12 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import {
-  MOCK_DECK_NO_DATA_SLUGS,
-  MOCK_DECK_OFFLINE_SLUGS,
-  MOCK_DECK_UNNUMBERED_SLUG,
-  mockDeckRoutes,
+  createDeckRoutesMock,
+  mockDeckNoDataSlugs,
+  mockDeckOfflineSlugs,
   mockDeckSuitHeight,
   mockDeckSuits,
+  mockDeckUnnumberedSlug,
 } from '@/__mocks__/hangarDeckMocks';
 import { makeMirageServer } from '@/__mocks__/mirageServer';
 import { mockZakuII } from '@/__mocks__/mobileSuitMocks';
@@ -85,7 +85,10 @@ describe('HangarDeck', () => {
   });
 
   it('lists the first 24 suits as cages, in a figure labelled by the scene', async () => {
-    server = makeMirageServer({ environment: 'test', overrides: mockDeckRoutes() });
+    server = makeMirageServer({
+      environment: 'test',
+      overrides: createDeckRoutesMock(),
+    });
     renderDeck({ initialEntry: '/?limit=2&q=zaku&offset=4' });
 
     const items = await findCageItems();
@@ -100,7 +103,10 @@ describe('HangarDeck', () => {
   });
 
   it("reads each cage's height, or its status, as its detail loads", async () => {
-    server = makeMirageServer({ environment: 'test', overrides: mockDeckRoutes() });
+    server = makeMirageServer({
+      environment: 'test',
+      overrides: createDeckRoutesMock(),
+    });
     renderDeck();
 
     const items = await findCageItems();
@@ -114,13 +120,13 @@ describe('HangarDeck', () => {
     expect(readouts['ms-06f-zaku-ii']).toHaveTextContent('Zaku IIMS-06F17.5 m');
     expect(readouts['rx-78-2-gundam']).toHaveTextContent('18 m');
     expect(readouts['deck-suit-05']).toHaveTextContent(`${mockDeckSuitHeight(5)} m`);
-    for (const slug of MOCK_DECK_OFFLINE_SLUGS) {
+    for (const slug of mockDeckOfflineSlugs) {
       expect(readouts[slug]).toHaveTextContent(/Offline$/);
     }
-    for (const slug of MOCK_DECK_NO_DATA_SLUGS) {
+    for (const slug of mockDeckNoDataSlugs) {
       expect(readouts[slug]).toHaveTextContent(/No height on file$/);
     }
-    expect(readouts[MOCK_DECK_UNNUMBERED_SLUG]).toHaveTextContent(
+    expect(readouts[mockDeckUnnumberedSlug]).toHaveTextContent(
       `Deck Suit 24${mockDeckSuitHeight(24)} m`,
     );
   });
@@ -128,7 +134,7 @@ describe('HangarDeck', () => {
   it('shows every cage scanning while the details load', async () => {
     server = makeMirageServer({
       environment: 'test',
-      overrides: mockDeckRoutes({ detailTiming: 60_000 }),
+      overrides: createDeckRoutesMock({ detailTiming: 60_000 }),
     });
     renderDeck();
 
@@ -138,7 +144,10 @@ describe('HangarDeck', () => {
   });
 
   it("links each cage to its suit's page", async () => {
-    server = makeMirageServer({ environment: 'test', overrides: mockDeckRoutes() });
+    server = makeMirageServer({
+      environment: 'test',
+      overrides: createDeckRoutesMock(),
+    });
     renderDeck();
 
     const [firstItem] = await findCageItems();
@@ -150,7 +159,10 @@ describe('HangarDeck', () => {
   });
 
   it('captions the scene with the cage list alone', async () => {
-    server = makeMirageServer({ environment: 'test', overrides: mockDeckRoutes() });
+    server = makeMirageServer({
+      environment: 'test',
+      overrides: createDeckRoutesMock(),
+    });
     renderDeck();
 
     await findCageItems();
@@ -162,7 +174,10 @@ describe('HangarDeck', () => {
   });
 
   it('keeps the cage list visually hidden', async () => {
-    server = makeMirageServer({ environment: 'test', overrides: mockDeckRoutes() });
+    server = makeMirageServer({
+      environment: 'test',
+      overrides: createDeckRoutesMock(),
+    });
     renderDeck();
 
     await findCageItems();
@@ -173,7 +188,10 @@ describe('HangarDeck', () => {
   });
 
   it('puts its class and HTML attributes on the figure', async () => {
-    server = makeMirageServer({ environment: 'test', overrides: mockDeckRoutes() });
+    server = makeMirageServer({
+      environment: 'test',
+      overrides: createDeckRoutesMock(),
+    });
     renderDeck({ className: 'deck', title: 'Deck' });
 
     await findCageItems();
@@ -183,7 +201,10 @@ describe('HangarDeck', () => {
   });
 
   it("keeps the figure's own id", async () => {
-    server = makeMirageServer({ environment: 'test', overrides: mockDeckRoutes() });
+    server = makeMirageServer({
+      environment: 'test',
+      overrides: createDeckRoutesMock(),
+    });
     expectTypeOf<HangarDeckProps>().not.toHaveProperty('id');
     // @ts-expect-error: the deck's props leave out 'id', but an untyped caller may pass one
     renderDeck({ id: 'deck' });
@@ -211,7 +232,10 @@ describe('HangarDeck', () => {
   });
 
   it("passes 'onContextLost' to the scene", async () => {
-    server = makeMirageServer({ environment: 'test', overrides: mockDeckRoutes() });
+    server = makeMirageServer({
+      environment: 'test',
+      overrides: createDeckRoutesMock(),
+    });
     const onContextLost = vi.fn();
     renderDeck({ onContextLost });
 
@@ -223,7 +247,7 @@ describe('HangarDeck', () => {
     expect(onContextLost).toHaveBeenCalledOnce();
   });
 
-  describe('while the suits list loads', () => {
+  describe('when the suits list is loading', () => {
     it('shows the scanning lamp, not the deck', async () => {
       server = makeMirageServer({
         environment: 'test',
@@ -253,7 +277,10 @@ describe('HangarDeck', () => {
     });
 
     it("never shows or fetches another query's stored page", async () => {
-      server = makeMirageServer({ environment: 'test', overrides: mockDeckRoutes() });
+      server = makeMirageServer({
+        environment: 'test',
+        overrides: createDeckRoutesMock(),
+      });
       const fetchSpy = vi.spyOn(safeFetch, 'call');
       const strayCard = mockDeckSuits[25]!;
       renderDeck({ initialState: storedList({ items: [strayCard], query: 'q=deck' }) });
@@ -267,7 +294,10 @@ describe('HangarDeck', () => {
     });
 
     it("shows the deck's own stored page at once", () => {
-      server = makeMirageServer({ environment: 'test', overrides: mockDeckRoutes() });
+      server = makeMirageServer({
+        environment: 'test',
+        overrides: createDeckRoutesMock(),
+      });
       renderDeck({
         initialState: storedList({ items: [mockZakuII], query: 'limit=24' }),
       });

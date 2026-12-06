@@ -18,26 +18,20 @@ import {
 const MOCK_DECK_SUIT_COUNT = 26;
 
 /** @description The made-up suits whose detail request fails with a 500. */
-export const MOCK_DECK_OFFLINE_SLUGS: readonly string[] = [
-  'deck-suit-10',
-  'deck-suit-17',
-];
+export const mockDeckOfflineSlugs: readonly string[] = ['deck-suit-10', 'deck-suit-17'];
 
 /** @description The made-up suits whose details give no height: one sheet without, or none. */
-export const MOCK_DECK_NO_DATA_SLUGS: readonly string[] = [
-  'deck-suit-08',
-  'deck-suit-21',
-];
+export const mockDeckNoDataSlugs: readonly string[] = ['deck-suit-08', 'deck-suit-21'];
 
 /** @description The made-up suit with no model number. */
-export const MOCK_DECK_UNNUMBERED_SLUG = 'deck-suit-24';
+export const mockDeckUnnumberedSlug = 'deck-suit-24';
 
 function deckSuitCard(place: number): MobileSuitCardEntity {
   const number = String(place).padStart(2, '0');
   const slug = `deck-suit-${number}`;
   return {
     ...mockRx782Gundam,
-    model_number: slug === MOCK_DECK_UNNUMBERED_SLUG ? null : `DS-${number}`,
+    model_number: slug === mockDeckUnnumberedSlug ? null : `DS-${number}`,
     name: `Deck Suit ${number}`,
     name_ja: null,
     slug,
@@ -73,8 +67,8 @@ function deckSuitDetail({
     overall_height_m: null,
   };
   const specSheets = (function () {
-    if (card.slug === MOCK_DECK_NO_DATA_SLUGS[0]) return [noHeight];
-    if (card.slug === MOCK_DECK_NO_DATA_SLUGS[1]) return [];
+    if (card.slug === mockDeckNoDataSlugs[0]) return [noHeight];
+    if (card.slug === mockDeckNoDataSlugs[1]) return [];
     return [{ ...noHeight, overall_height_m: mockDeckSuitHeight(place) }];
   })();
   return { ...mockRx782GundamDetail, ...card, relations: [], spec_sheets: specSheets };
@@ -87,7 +81,7 @@ export const mockDeckSuitDetails: Readonly<Record<string, MobileSuitDetailEntity
     mockDeckSuits
       .slice(mockMobileSuits.length)
       .flatMap((card, index) =>
-        MOCK_DECK_OFFLINE_SLUGS.includes(card.slug)
+        mockDeckOfflineSlugs.includes(card.slug)
           ? []
           : [
               [
@@ -104,16 +98,16 @@ export const mockDeckSuitDetails: Readonly<Record<string, MobileSuitDetailEntity
  * `/mobile-suits/{slug}` answers from `mockDeckSuitDetails`, with a 500 for the offline
  * suits. Pass `detailTiming` to hold the detail responses back.
  */
-export function mockDeckRoutes({ detailTiming }: { detailTiming?: number } = {}): (
-  server: Server,
-) => void {
+export function createDeckRoutesMock({
+  detailTiming,
+}: { detailTiming?: number } = {}): (server: Server) => void {
   return (server: Server) => {
     server.get('/mobile-suits', (_schema, request) => paginate(mockDeckSuits, request));
     server.get(
       '/mobile-suits/:mobile_suit_slug',
       (_schema, { params }) => {
         const slug = params['mobile_suit_slug'] ?? '';
-        if (MOCK_DECK_OFFLINE_SLUGS.includes(slug)) {
+        if (mockDeckOfflineSlugs.includes(slug)) {
           return new MirageResponse(500, {}, { detail: 'The cage sensor is down.' });
         }
         const detail = mockDeckSuitDetails[slug];

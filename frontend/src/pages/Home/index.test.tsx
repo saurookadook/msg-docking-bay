@@ -1,20 +1,19 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Server } from 'miragejs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { makeMirageServer } from '@/__mocks__/mirageServer';
 import { HANGAR_GATE_MESSAGES, HANGAR_NOTICE_SS_KEY, MODE_LS_KEY } from '@/constants';
-import { pageReload } from '@/utils';
 import {
+  BROWSER_GATE_REASONS,
+  getCanvas,
   renderWithProviders,
+  spyOnPageReload,
   stubMatchMedia,
-  stubResizeObserver,
-  stubWebGL2,
+  stubOpenHangarGate,
+  stubShutHangarGate,
 } from '@/utils/testing';
-
-/** @description Spies on the page reload, which jsdom cannot do. */
-const spyOnReload = () => vi.spyOn(pageReload, 'reload').mockImplementation(() => {});
 
 const storeMode = (mode: string) =>
   localStorage.setItem(MODE_LS_KEY, JSON.stringify(mode));
@@ -104,14 +103,13 @@ describe('Home', () => {
     ).toBeVisible();
   });
 
-  describe('in hangar mode', () => {
+  describe('when the mode is hangar', () => {
     beforeEach(() => {
-      stubResizeObserver();
-      stubWebGL2(true);
+      stubOpenHangarGate();
     });
 
     it('shows the hangar deck in place of the welcome panel', async () => {
-      const reload = spyOnReload();
+      const reload = spyOnPageReload();
       storeMode('hangar');
       renderWithProviders({ initialEntries: ['/'] });
 
@@ -133,14 +131,11 @@ describe('Home', () => {
       expect(wasWelcomeAdded()).toBe(false);
     });
 
-    it.each([
-      ['reduced motion is on', 'reduced-motion', () => stubMatchMedia(true)],
-      ['the browser has no WebGL2', 'no-webgl2', () => stubWebGL2(false)],
-    ] as const)(
-      'refuses a stored hangar when %s: stores wiki and says why',
-      async (_when, reason, shutGate) => {
-        const reload = spyOnReload();
-        shutGate();
+    it.each(BROWSER_GATE_REASONS)(
+      "refuses a stored hangar when the gate shuts for '%s': stores wiki and says why",
+      async (reason) => {
+        const reload = spyOnPageReload();
+        stubShutHangarGate(reason);
         storeMode('hangar');
         renderWithProviders({ initialEntries: ['/'] });
 
@@ -153,7 +148,7 @@ describe('Home', () => {
     );
 
     it('drops to wiki and reloads when reduced motion turns on mid-visit', async () => {
-      const reload = spyOnReload();
+      const reload = spyOnPageReload();
       const reducedMotion = stubMatchMedia(false);
       storeMode('hangar');
       renderWithProviders({ initialEntries: ['/'] });
@@ -167,13 +162,11 @@ describe('Home', () => {
     });
 
     it('drops to wiki and reloads when the scene loses its WebGL context', async () => {
-      const reload = spyOnReload();
+      const reload = spyOnPageReload();
       storeMode('hangar');
       renderWithProviders({ initialEntries: ['/'] });
 
-      (await findHangarDeck())
-        .querySelector('canvas')
-        ?.dispatchEvent(new Event('webglcontextlost'));
+      getCanvas(await findHangarDeck()).dispatchEvent(new Event('webglcontextlost'));
 
       expect(reload).toHaveBeenCalledOnce();
       expect(storedMode()).toBe('"wiki"');
@@ -181,14 +174,13 @@ describe('Home', () => {
     });
   });
 
-  describe("with '?view'", () => {
+  describe("when the URL has '?view'", () => {
     beforeEach(() => {
-      stubResizeObserver();
-      stubWebGL2(true);
+      stubOpenHangarGate();
     });
 
     it("stores '?view=hangar', removes the param and shows the deck without reloading", async () => {
-      const reload = spyOnReload();
+      const reload = spyOnPageReload();
       const { router } = renderWithProviders({
         initialEntries: ['/?view=hangar&q=zaku'],
       });
@@ -200,7 +192,7 @@ describe('Home', () => {
     });
 
     it("stores '?view=wiki' over a stored hangar and removes the param", async () => {
-      const reload = spyOnReload();
+      const reload = spyOnPageReload();
       storeMode('hangar');
       const { router } = renderWithProviders({ initialEntries: ['/?view=wiki'] });
 
@@ -211,8 +203,8 @@ describe('Home', () => {
     });
 
     it("refuses '?view=hangar' with the gate shut: stores wiki and says why", async () => {
-      const reload = spyOnReload();
-      stubMatchMedia(true);
+      const reload = spyOnPageReload();
+      stubShutHangarGate('reduced-motion');
       const { router } = renderWithProviders({ initialEntries: ['/?view=hangar'] });
 
       expect(await findWelcome()).toBeVisible();

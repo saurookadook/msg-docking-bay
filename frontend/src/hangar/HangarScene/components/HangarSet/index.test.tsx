@@ -45,7 +45,7 @@ function getObject<T extends Object3D>({
   scene: Scene;
 }): T {
   const object = scene.getObjectByName(name);
-  if (object == null) throw new Error(`No object named '${name}'`);
+  if (object == null) throw new Error(`[getObject] : No object named '${name}'`);
   return object as T;
 }
 
@@ -125,7 +125,7 @@ describe('HangarSet', () => {
     });
   });
 
-  describe('with a full deck', () => {
+  describe('when the deck is full', () => {
     it('draws one cage frame per cage, at its slot', async () => {
       const scene = await renderSet(mockHangarCages);
       const frames = getObject<InstancedMesh>({ name: 'cage-frames', scene });
@@ -199,7 +199,7 @@ describe('HangarSet', () => {
     });
   });
 
-  describe('with a cage in each state', () => {
+  describe('when each cage is in a different state', () => {
     it('stands a placeholder only in ready cages, scaled to the height', async () => {
       const scene = await renderSet(mockSmallHangarCages);
       const placeholders = findByNamePrefix({

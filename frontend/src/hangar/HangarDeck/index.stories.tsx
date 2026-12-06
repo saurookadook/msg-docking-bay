@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Response as MirageResponse, type Server } from 'miragejs';
 import { fn } from 'storybook/test';
 
-import { mockDeckRoutes } from '@/__mocks__/hangarDeckMocks';
+import { createDeckRoutesMock } from '@/__mocks__/hangarDeckMocks';
 
 import { HangarDeck } from '.';
 
@@ -10,7 +10,7 @@ const meta = {
   title: 'Hangar/HangarDeck',
   component: HangarDeck,
   args: { onContextLost: fn() },
-  parameters: { layout: 'fullscreen', mirage: mockDeckRoutes() },
+  parameters: { layout: 'fullscreen', mirage: createDeckRoutesMock() },
 } satisfies Meta<typeof HangarDeck>;
 
 export default meta;
@@ -26,7 +26,7 @@ export const Default: Story = {};
 
 /** @description The suits list has loaded; every detail is still on its way. */
 export const DetailsLoading: Story = {
-  parameters: { mirage: mockDeckRoutes({ detailTiming: 60 * 60_000 }) },
+  parameters: { mirage: createDeckRoutesMock({ detailTiming: 60 * 60_000 }) },
 };
 
 export const ListLoading: Story = {

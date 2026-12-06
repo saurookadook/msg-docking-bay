@@ -1,16 +1,11 @@
 import { renderHook } from '@testing-library/react';
-import { Color, type Material } from 'three';
+import { Color } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { DeckPalette } from '@/hangar/types';
 
 import { readDeckPalette } from './useDeckPalette';
-import { useSceneMaterials, type SceneMaterials } from './useSceneMaterials';
-
-const allMaterials = ({ lamps, ...surfaces }: SceneMaterials): Material[] => [
-  ...Object.values(surfaces),
-  ...Object.values(lamps),
-];
+import { listSceneMaterials, useSceneMaterials } from './useSceneMaterials';
 
 describe('useSceneMaterials', () => {
   it('colours each material from the palette', () => {
@@ -48,7 +43,7 @@ describe('useSceneMaterials', () => {
       ({ palette }: { palette: DeckPalette }) => useSceneMaterials(palette),
       { initialProps: { palette: readDeckPalette() } },
     );
-    const oldMaterials = allMaterials(result.current);
+    const oldMaterials = listSceneMaterials(result.current);
     const disposeSpies = oldMaterials.map((material) => vi.spyOn(material, 'dispose'));
 
     rerender({ palette: { ...readDeckPalette(), steel: new Color('#ff0000') } });
@@ -60,7 +55,7 @@ describe('useSceneMaterials', () => {
   it('disposes every material when it unmounts', () => {
     const palette = readDeckPalette();
     const { result, unmount } = renderHook(() => useSceneMaterials(palette));
-    const disposeSpies = allMaterials(result.current).map((material) =>
+    const disposeSpies = listSceneMaterials(result.current).map((material) =>
       vi.spyOn(material, 'dispose'),
     );
 

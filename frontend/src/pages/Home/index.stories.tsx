@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
-import { mockDeckRoutes } from '@/__mocks__/hangarDeckMocks';
+import { createDeckRoutesMock } from '@/__mocks__/hangarDeckMocks';
 import { AppStoreProvider, initialAppState } from '@/store';
 
 import { Home } from '.';
@@ -35,5 +35,5 @@ export const Hangar: Story = {
       </AppStoreProvider>
     ),
   ],
-  parameters: { layout: 'fullscreen', mirage: mockDeckRoutes() },
+  parameters: { layout: 'fullscreen', mirage: createDeckRoutesMock() },
 };

@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Server } from 'miragejs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { makeMirageServer } from '@/__mocks__/mirageServer';
 import {
@@ -10,16 +10,14 @@ import {
   MODE_LS_KEY,
   SHIFT_LS_KEY,
 } from '@/constants';
-import { pageReload } from '@/utils';
 import {
+  BROWSER_GATE_REASONS,
   renderWithProviders,
+  spyOnPageReload,
   stubMatchMedia,
-  stubResizeObserver,
-  stubWebGL2,
+  stubOpenHangarGate,
+  stubShutHangarGate,
 } from '@/utils/testing';
-
-/** @description Spies on the page reload, which jsdom cannot do. */
-const spyOnReload = () => vi.spyOn(pageReload, 'reload').mockImplementation(() => {});
 
 const BAY_NOTICE = 'Hangar view for this bay is offline — showing wiki view';
 
@@ -103,13 +101,12 @@ describe('Root', () => {
 
   describe('view toggle', () => {
     beforeEach(() => {
-      stubResizeObserver();
+      stubOpenHangarGate();
     });
 
     it('stores hangar and reloads into it when the gate is open', async () => {
       const user = userEvent.setup();
-      const reload = spyOnReload();
-      stubWebGL2(true);
+      const reload = spyOnPageReload();
       renderWithProviders({ initialEntries: ['/'] });
 
       await user.click(await screen.findByRole('radio', { name: 'Hangar' }));
@@ -120,8 +117,7 @@ describe('Root', () => {
 
     it('stores wiki and reloads into it from hangar mode', async () => {
       const user = userEvent.setup();
-      const reload = spyOnReload();
-      stubWebGL2(true);
+      const reload = spyOnPageReload();
       localStorage.setItem(MODE_LS_KEY, JSON.stringify('hangar'));
       renderWithProviders({ initialEntries: ['/'] });
 
@@ -132,16 +128,12 @@ describe('Root', () => {
       expect(reload).toHaveBeenCalledOnce();
     });
 
-    it.each([
-      ['reduced motion is on', 'reduced-motion', () => stubMatchMedia(true)],
-      ['the browser has no WebGL2', 'no-webgl2', () => stubWebGL2(false)],
-    ] as const)(
-      'refuses hangar when %s: stores nothing, stays put and says why',
-      async (_when, reason, shutGate) => {
+    it.each(BROWSER_GATE_REASONS)(
+      "refuses hangar when the gate shuts for '%s': stores nothing, stays put and says why",
+      async (reason) => {
         const user = userEvent.setup();
-        const reload = spyOnReload();
-        stubWebGL2(true);
-        shutGate();
+        const reload = spyOnPageReload();
+        stubShutHangarGate(reason);
         renderWithProviders({ initialEntries: ['/'] });
 
         await user.click(await screen.findByRole('radio', { name: 'Hangar' }));
@@ -155,7 +147,7 @@ describe('Root', () => {
 
     it('closes the refusal from its dismiss button', async () => {
       const user = userEvent.setup();
-      stubMatchMedia(true);
+      stubShutHangarGate('reduced-motion');
       renderWithProviders({ initialEntries: ['/'] });
 
       await user.click(await screen.findByRole('radio', { name: 'Hangar' }));
@@ -165,7 +157,7 @@ describe('Root', () => {
     });
   });
 
-  describe('after a drop to wiki mode reloads the page', () => {
+  describe('when a drop to wiki mode has reloaded the page', () => {
     it('shows why the hangar shut, and clears the reason so it shows once', async () => {
       sessionStorage.setItem(HANGAR_NOTICE_SS_KEY, JSON.stringify('context-lost'));
       renderWithProviders({ initialEntries: ['/'] });
@@ -178,7 +170,7 @@ describe('Root', () => {
     });
   });
 
-  describe('on an in-app navigation', () => {
+  describe('when the visitor navigates within the app', () => {
     it('does not resolve the landing again, so a notice never shows twice', async () => {
       const { router } = renderWithProviders({ initialEntries: ['/'] });
       await screen.findByRole('banner');
@@ -196,19 +188,17 @@ describe('Root', () => {
 
   describe('bay notice', () => {
     beforeEach(() => {
-      stubResizeObserver();
-      stubWebGL2(true);
+      stubOpenHangarGate();
     });
 
     it('shows over a page with no hangar view in hangar mode', async () => {
       localStorage.setItem(MODE_LS_KEY, JSON.stringify('hangar'));
       renderWithProviders({ initialEntries: ['/mobile-suits'] });
 
-      const notice = await within(await screen.findByRole('main')).findByText(
-        BAY_NOTICE,
-      );
-      expect(notice).toBeVisible();
-      expect(notice.closest('[role="status"]')).not.toBeNull();
+      const main = await screen.findByRole('main');
+      expect(await within(main).findByText(BAY_NOTICE)).toBeVisible();
+      // NOTE: the page's own status regions follow the notice, which comes first.
+      expect(within(main).getAllByRole('status')[0]).toHaveTextContent(BAY_NOTICE);
       expect(
         await screen.findByRole('heading', { level: 2, name: /Mobile Suits/ }),
       ).toBeVisible();
@@ -233,7 +223,7 @@ describe('Root', () => {
     });
 
     it('drops to wiki and reloads when the gate shuts mid-visit', async () => {
-      const reload = spyOnReload();
+      const reload = spyOnPageReload();
       const reducedMotion = stubMatchMedia(false);
       localStorage.setItem(MODE_LS_KEY, JSON.stringify('hangar'));
       renderWithProviders({ initialEntries: ['/mobile-suits'] });

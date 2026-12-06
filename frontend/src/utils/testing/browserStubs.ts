@@ -1,5 +1,8 @@
 import { vi, type MockInstance } from 'vitest';
 
+import type { HangarGateReason } from '@/types';
+import { pageReload } from '@/utils';
+
 /** @description A stubbed `MediaQueryList` whose `matches` a test can flip. */
 export type MediaQueryListStub = {
   addEventListener: ReturnType<typeof vi.fn>;
@@ -71,4 +74,41 @@ export function stubResizeObserver(): void {
       unobserve() {}
     },
   );
+}
+
+/** @description Spies on the page reload, which jsdom cannot do, and stops it. */
+export function spyOnPageReload(): MockInstance {
+  return vi.spyOn(pageReload, 'reload').mockImplementation(() => {});
+}
+
+/**
+ * @description Stubs what an open hangar gate needs: WebGL2, and `ResizeObserver` so the
+ * scene's `<Canvas>` mounts. Reduced motion stays off, since jsdom has no `matchMedia`.
+ */
+export function stubOpenHangarGate(): void {
+  stubResizeObserver();
+  stubWebGL2(true);
+}
+
+/** @description A reason the browser's own checks give for shutting the hangar gate. */
+export type BrowserGateReason = Exclude<HangarGateReason, 'context-lost'>;
+
+/** @description The stub that shuts the hangar gate, keyed by the reason it gives. */
+const HANGAR_GATE_SHUTTERS: Readonly<Record<BrowserGateReason, () => void>> = {
+  'no-webgl2': () => {
+    stubWebGL2(false);
+  },
+  'reduced-motion': () => {
+    stubMatchMedia(true);
+  },
+};
+
+/** @description Every reason the browser's own checks can shut the hangar gate for. */
+export const BROWSER_GATE_REASONS = Object.keys(
+  HANGAR_GATE_SHUTTERS,
+) as readonly BrowserGateReason[];
+
+/** @description Shuts the hangar gate for `reason`, over any open-gate stubs. */
+export function stubShutHangarGate(reason: BrowserGateReason): void {
+  HANGAR_GATE_SHUTTERS[reason]();
 }
