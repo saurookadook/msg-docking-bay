@@ -26,6 +26,33 @@ const findHangarDeck = () => screen.findByRole('figure', {}, { timeout: 5000 });
 
 const findWelcome = () => screen.findByRole('region', { name: 'Welcome aboard' });
 
+/**
+ * @description Records whether the welcome panel (`#home`) is ever added to the page,
+ * even if it is removed again before anything could look.
+ */
+function watchForWelcome() {
+  let isWelcomeAdded = false;
+  const observer = new MutationObserver((mutations) => {
+    for (const { addedNodes } of mutations) {
+      for (const node of addedNodes) {
+        if (
+          node instanceof Element &&
+          (node.id === 'home' || node.querySelector('#home') != null)
+        ) {
+          isWelcomeAdded = true;
+        }
+      }
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  return {
+    wasWelcomeAdded: () => {
+      observer.disconnect();
+      return isWelcomeAdded;
+    },
+  };
+}
+
 describe('Home', () => {
   let server: Server;
 
@@ -94,6 +121,16 @@ describe('Home', () => {
       );
       expect(screen.queryByRole('region', { name: 'Welcome aboard' })).toBeNull();
       expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('never renders the welcome panel on the way in', async () => {
+      storeMode('hangar');
+      const { wasWelcomeAdded } = watchForWelcome();
+
+      renderWithProviders({ initialEntries: ['/'] });
+      await findHangarDeck();
+
+      expect(wasWelcomeAdded()).toBe(false);
     });
 
     it.each([

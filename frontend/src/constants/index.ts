@@ -61,13 +61,20 @@ export const MODES = ['wiki', 'hangar'] as const;
 
 /**
  * @description The search param that picks the mode on landing (`?view=hangar` or
- * `?view=wiki`). The app stores the mode it asks for, then removes the param.
+ * `?view=wiki`). The root loader stores the mode it asks for, then removes the param.
  */
 export const MODE_SEARCH_PARAM = 'view';
 
 /**
- * @description The `sessionStorage` key holding why the hangar was shut mid-visit, as a
- * JSON string, so the page that reloads into wiki mode can show the reason.
+ * @description The root route's id, so a page under it can read the landing its loader
+ * resolved (`useRouteLoaderData`).
+ */
+export const ROOT_ROUTE_ID = 'root';
+
+/**
+ * @description The `sessionStorage` key holding why the hangar was shut, as a JSON
+ * string, so the next load can show the reason: the page that reloads into wiki mode
+ * after a mid-visit drop, or the redirect that removes a refused `?view=hangar`.
  */
 export const HANGAR_NOTICE_SS_KEY = 'msgdb.hangarNotice';
 

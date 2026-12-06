@@ -1,10 +1,11 @@
 import type { SET_MODE, SET_SHIFT } from '@/store/actionTypes';
 import type { CombinedReducer } from '@/store/combineReducers';
 import type { AppAction } from '@/store/types';
-import type { Mode, Shift } from '@/types';
+import type { Mode, Nullable, Shift } from '@/types';
 
 export type PreferencesStateSlice = {
-  mode: Mode;
+  /** @description `null` until `hydrateMode` loads the landing mode after mount. */
+  mode: Nullable<Mode>;
   shift: Shift;
 };
 

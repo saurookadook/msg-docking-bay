@@ -1,3 +1,5 @@
+import type { HangarGateReason, Nullable } from '@/types';
+
 /** @description The media query that matches when the visitor prefers reduced motion. */
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
@@ -24,6 +26,23 @@ export function isWebGL2Supported(): boolean {
 export function prefersReducedMotion(): boolean {
   if (typeof window.matchMedia !== 'function') return false;
   return window.matchMedia(REDUCED_MOTION_QUERY).matches;
+}
+
+/**
+ * @description Why the hangar gate is shut, given what the browser offers: it opens only
+ * with WebGL2 and no reduced-motion preference (hangar-mode-scene.md Decision 4).
+ * @returns `null` when the gate is open; a missing WebGL2 wins over reduced motion
+ */
+export function hangarGateShutReason({
+  hasWebGL2,
+  isReducedMotion,
+}: {
+  hasWebGL2: boolean;
+  isReducedMotion: boolean;
+}): Nullable<HangarGateReason> {
+  if (!hasWebGL2) return 'no-webgl2';
+  if (isReducedMotion) return 'reduced-motion';
+  return null;
 }
 
 /**

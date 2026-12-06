@@ -3,27 +3,23 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
-  useLayoutEffect,
   useState,
   useSyncExternalStore,
 } from 'react';
-import { useMatch, useSearchParams } from 'react-router';
+import { useMatch, useRouteLoaderData, useSearchParams } from 'react-router';
 
 import type { FilterBarChip } from '@/components';
-import { MODE_SEARCH_PARAM } from '@/constants';
-import type { HangarGateReason, Mode, Nullable } from '@/types';
+import { ROOT_ROUTE_ID } from '@/constants';
+import type { HangarGateReason, Landing, Mode, Nullable } from '@/types';
 import {
-  clearHangarNotice,
-  isMode,
+  hangarGateShutReason,
   isWebGL2Supported,
   listSearch,
   pageReload,
   prefersReducedMotion,
-  readStoredMode,
   runWithConcurrency,
   sharedLog,
   storeMode,
-  readHangarNotice,
   subscribeToReducedMotion,
 } from '@/utils';
 
@@ -38,7 +34,7 @@ import {
 import { AppStoreContext, type AppStoreContextValue } from './context';
 import { fetchContinuities } from './continuities/actions';
 import type { ContinuitiesStateSlice } from './continuities/reducer.types';
-import { dropHangarMode, hydrateMode, setMode } from './preferences/actions';
+import { dropHangarMode, hydrateMode } from './preferences/actions';
 import type { AppState } from './reducer';
 import type { AppDispatch, BaseAction } from './types';
 import { fetchWork } from './works/actions';
@@ -350,7 +346,7 @@ export function useWorkFilterChips(): FilterBarChip[] {
  * @description Whether the hangar may run: only with WebGL2 and no reduced-motion
  * preference (hangar-mode-scene.md Decision 4).
  * @returns `isOpen: false` with the `reason` it is shut; a missing WebGL2 wins over
- * reduced motion
+ * reduced motion (`hangarGateShutReason`)
  * @note WebGL2 is probed once per mount, on first render. Reduced motion follows the
  * media query live, so turning it on mid-visit shuts the gate.
  */
@@ -361,9 +357,21 @@ export function useHangarGate(): { isOpen: boolean; reason?: HangarGateReason } 
     prefersReducedMotion,
   );
 
-  if (!hasWebGL2) return { isOpen: false, reason: 'no-webgl2' };
-  if (isReducedMotion) return { isOpen: false, reason: 'reduced-motion' };
-  return { isOpen: true };
+  const reason = hangarGateShutReason({ hasWebGL2, isReducedMotion });
+  return reason == null ? { isOpen: true } : { isOpen: false, reason };
+}
+
+/**
+ * @description The mode the deck shows: the store's, once `hydrateMode` has loaded it,
+ * and the root loader's landing until then.
+ * @note The landing fallback covers the first render, before `useHangarMode`'s effect
+ * dispatches the mode, so a hangar landing never renders the wiki view for a frame.
+ * Outside the app's routes (a story with no root loader), it falls back to `wiki`.
+ */
+export function useMode(): Mode {
+  const { appState } = useAppStore();
+  const landing = useRouteLoaderData<Landing>(ROOT_ROUTE_ID);
+  return appState.preferences.mode ?? landing?.mode ?? 'wiki';
 }
 
 /**
@@ -383,70 +391,37 @@ export type HangarMode = {
   dismissNotice: () => void;
   /**
    * @description Asks for `mode`, from the toggle; never the current mode. An allowed
-   * change is stored and the page
-   * reloads into it; hangar with the gate shut is refused: nothing is stored, and
-   * `notice` says why.
+   * change is stored and the page reloads into it; hangar with the gate shut is
+   * refused: nothing is stored, and `notice` says why.
    */
   requestMode: (mode: Mode) => void;
 };
 
 /**
- * @description Runs the deck's mode: the stored preference, `?view`, the toggle and the
- * hangar gate (hangar-mode-scene.md Decisions 3 and 4). Call it once, from `Root`.
- * - **Landing:** the mode comes from a valid `?view` (stored, then the param is removed)
- * or from storage (`hydrateMode`). Hangar with the gate shut is refused: wiki is stored
- * and `notice` says why. Otherwise the reason a drop stored before reloading becomes
- * the notice, and is cleared.
+ * @description Runs the deck's mode once the root loader has resolved the landing
+ * (`resolveLanding`: `?view`, the stored mode and the gate; hangar-mode-scene.md
+ * Decisions 3 and 4). Call it once, from `Root`, with that loader's data.
+ * - **Landing:** the landing mode goes into the store after mount (`hydrateMode`), and
+ * the landing's notice, if any, opens the Toast.
+ * - **Toggle:** an allowed change is stored and the page reloads into it; hangar with
+ * the gate shut is refused, and the notice says why.
  * - **Mid-visit:** if the gate shuts in hangar mode, the deck drops to wiki and reloads
  * (`dropHangarMode`), so the scene's GPU memory goes with it; the reloaded page shows
  * the reason.
- * @note The gate is checked before the store is given `hangar`, so the store's mode is
- * `hangar` only while the gate is open, and `Home` reads it from the store.
- * @note The landing is worked out on first render, and applied in a layout effect, so
- * the first paint already shows the stored mode rather than a flash of the wiki view.
+ * @note The loader refuses hangar with the gate shut before anything renders, so the
+ * mode is `hangar` only while the gate is open, and `Home` reads it with `useMode`.
  */
-export function useHangarMode(): HangarMode {
-  const { appDispatch, appState } = useAppStore();
-  const { mode } = appState.preferences;
+export function useHangarMode({ landing }: { landing: Landing }): HangarMode {
+  const { appDispatch } = useAppStore();
+  const mode = useMode();
   // NOTE: the gate's reason is set exactly when it is shut.
   const { reason: shutReason } = useHangarGate();
-  const [searchParams, setSearchParams] = useSearchParams();
   const hasHangarView = useMatch(HANGAR_VIEW_PATH) != null;
-  const [landing] = useState(() => {
-    const viewParam = searchParams.get(MODE_SEARCH_PARAM);
-    const viewMode = isMode(viewParam) ? viewParam : undefined;
-    const isRefused = (viewMode ?? readStoredMode()) === 'hangar' && shutReason != null;
-    // NOTE: `modeToStore` is `undefined` when landing hydrates the stored mode.
-    return {
-      modeToStore: isRefused ? 'wiki' : viewMode,
-      notice: isRefused ? shutReason : readHangarNotice(),
-      hasViewParam: viewMode !== undefined,
-    };
-  });
   const [notice, setNotice] = useState(landing.notice);
 
-  const applyLanding = useEffectEvent(() => {
-    clearHangarNotice();
-    if (landing.modeToStore === undefined) {
-      hydrateMode({ dispatch: appDispatch });
-    } else {
-      setMode({ dispatch: appDispatch, mode: landing.modeToStore });
-    }
-    if (landing.hasViewParam) {
-      setSearchParams(
-        (previous) => {
-          const nextSearchParams = new URLSearchParams(previous);
-          nextSearchParams.delete(MODE_SEARCH_PARAM);
-          return nextSearchParams;
-        },
-        { replace: true },
-      );
-    }
-  });
-
-  useLayoutEffect(() => {
-    applyLanding();
-  }, []);
+  useEffect(() => {
+    hydrateMode({ dispatch: appDispatch, mode: landing.mode });
+  }, [appDispatch, landing.mode]);
 
   useEffect(() => {
     if (mode === 'hangar' && shutReason != null) {

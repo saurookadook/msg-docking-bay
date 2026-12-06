@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { stubMatchMedia, stubWebGL2 } from '@/utils/testing';
 
 import {
+  hangarGateShutReason,
   isWebGL2Supported,
   prefersReducedMotion,
   subscribeToReducedMotion,
@@ -39,6 +40,20 @@ describe('hangarGate', () => {
 
       expect(isWebGL2Supported()).toBe(false);
     });
+  });
+
+  describe('hangarGateShutReason', () => {
+    it.each([
+      [true, false, null],
+      [true, true, 'reduced-motion'],
+      [false, false, 'no-webgl2'],
+      [false, true, 'no-webgl2'],
+    ] as const)(
+      'with WebGL2 %s and reduced motion %s, is %s',
+      (hasWebGL2, isReducedMotion, reason) => {
+        expect(hangarGateShutReason({ hasWebGL2, isReducedMotion })).toBe(reason);
+      },
+    );
   });
 
   describe('prefersReducedMotion', () => {

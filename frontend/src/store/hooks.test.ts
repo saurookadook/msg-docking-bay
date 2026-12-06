@@ -1,16 +1,19 @@
 import { act, render, renderHook, waitFor } from '@testing-library/react';
 import type { Server } from 'miragejs';
 import { createElement } from 'react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { makeMirageServer } from '@/__mocks__/mirageServer';
 import { mockMobileSuitDetails, mockMobileSuits } from '@/__mocks__/mobileSuitMocks';
+import { ROOT_ROUTE_ID } from '@/constants';
+import type { Landing, Mode } from '@/types';
 import { runWithConcurrency, safeFetch, sharedLog } from '@/utils';
 import { requestPathsFor, stubMatchMedia, stubWebGL2 } from '@/utils/testing';
 
 import { AppStoreProvider } from './AppStoreProvider';
 import type { DetailsBySlug } from './catalogList';
-import { useCatalogDetails, useHangarGate } from './hooks';
+import { useCatalogDetails, useHangarGate, useMode } from './hooks';
 import { fetchMobileSuit } from './mobile-suits/actions';
 import { initialAppState, type AppState } from './reducer';
 
@@ -313,6 +316,71 @@ describe('store hooks', () => {
           ),
         );
       });
+    });
+  });
+
+  describe('useMode', () => {
+    /**
+     * @description Renders `useMode` in a memory router whose route has `landing` as its
+     * loader data (none when `undefined`), over a store whose mode is `storedMode`.
+     */
+    async function renderMode({
+      landing,
+      storedMode,
+    }: {
+      landing?: Landing;
+      storedMode: AppState['preferences']['mode'];
+    }) {
+      let mode: Mode | undefined;
+      function ModeProbe() {
+        mode = useMode();
+        return null;
+      }
+      const router = createMemoryRouter([
+        {
+          element: createElement(ModeProbe),
+          path: '/',
+          ...(landing === undefined
+            ? {}
+            : { id: ROOT_ROUTE_ID, loader: () => landing }),
+        },
+      ]);
+      render(
+        createElement(
+          AppStoreProvider,
+          {
+            initialState: {
+              ...initialAppState,
+              preferences: { ...initialAppState.preferences, mode: storedMode },
+            },
+          },
+          createElement(RouterProvider, { router }),
+        ),
+      );
+      await waitFor(() => expect(router.state.initialized).toBe(true));
+      return mode;
+    }
+
+    it("reads the store's mode once it has one", async () => {
+      expect(
+        await renderMode({
+          landing: { mode: 'hangar', notice: null },
+          storedMode: 'wiki',
+        }),
+      ).toBe('wiki');
+    });
+
+    it("reads the root loader's landing until the store has a mode", async () => {
+      expect(
+        await renderMode({
+          landing: { mode: 'hangar', notice: null },
+          storedMode: null,
+        }),
+      ).toBe('hangar');
+    });
+
+    it('is wiki with neither, as in a story with no root loader', async () => {
+      expect(await renderMode({ storedMode: null })).toBe('wiki');
     });
   });
 

@@ -8,14 +8,15 @@ import type {
 } from './reducer.types';
 
 /**
- * @description `wiki` mode and the `auto` shift until `hydrateMode` and `hydrateShift`
- * read the stored preferences after mount.
+ * @description No mode and the `auto` shift until `hydrateMode` and `hydrateShift` load
+ * the preferences after mount.
  * @note `index.html` has already applied the stored shift to the page by then, so the
- * colors never flash; only the toggle shows `auto` for that first render. The mode has
- * no pre-paint script: the first render is always the wiki view.
+ * colors never flash; only the toggle shows `auto` for that first render. Until the
+ * mode lands, `useMode` reads it from the root loader's landing, so the first render
+ * already shows the right view.
  */
 export const initialPreferencesStateSlice: PreferencesStateSlice = {
-  mode: 'wiki',
+  mode: null,
   shift: 'auto',
 };
 

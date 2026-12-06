@@ -14,6 +14,15 @@ export type Mode = (typeof MODES)[number];
  */
 export type HangarGateReason = keyof typeof HANGAR_GATE_MESSAGES;
 
+/**
+ * @description What the root route's loader resolved for this page load
+ * (`resolveLanding`): the mode to show, and why hangar was refused or dropped, if it was.
+ */
+export type Landing = {
+  mode: Mode;
+  notice: Nullable<HangarGateReason>;
+};
+
 /** @description A kind of catalog entity that has its own pages (`ENTITY_KINDS`). */
 export type EntityKind = keyof typeof ENTITY_KINDS;
 

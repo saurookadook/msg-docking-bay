@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback } from 'react';
 
 import { StatusLamp } from '@/components';
-import { dropHangarMode, useAppStore } from '@/store';
+import { dropHangarMode, useAppStore, useMode } from '@/store';
 
 import { WikiHome } from './components';
 
@@ -13,17 +13,20 @@ const HangarDeck = lazy(() =>
 /**
  * @description The home page: the welcome panel and bay directory in wiki mode, or the
  * hangar deck, loaded on demand, in hangar mode.
- * @note The store holds `hangar` only while the hangar gate is open (`useHangarMode`).
- * If the deck loses its WebGL context, the page drops to wiki mode and reloads.
+ * @note The mode is `hangar` only while the hangar gate is open (`resolveLanding`,
+ * `useHangarMode`), and `useMode` has it from the first render, so a hangar landing
+ * never renders the welcome panel. If the deck loses its WebGL context, the page drops
+ * to wiki mode and reloads.
  */
 export function Home() {
-  const { appDispatch, appState } = useAppStore();
+  const { appDispatch } = useAppStore();
+  const mode = useMode();
 
   const handleContextLost = useCallback(() => {
     dropHangarMode({ dispatch: appDispatch, reason: 'context-lost' });
   }, [appDispatch]);
 
-  if (appState.preferences.mode === 'wiki') return <WikiHome />;
+  if (mode === 'wiki') return <WikiHome />;
 
   return (
     <section aria-labelledby="hangar-home-title" id="hangar-home">

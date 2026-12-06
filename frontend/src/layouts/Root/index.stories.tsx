@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
+import { resolveLanding } from '@/app/landing';
 import { HANGAR_NOTICE_SS_KEY, MODE_LS_KEY } from '@/constants';
 
 import { Root } from '.';
@@ -7,7 +8,8 @@ import { Root } from '.';
 const meta = {
   title: 'Layouts/Root',
   component: Root,
-  parameters: { layout: 'fullscreen' },
+  // NOTE: `Root` reads the landing its route's loader resolves, as in the app.
+  parameters: { layout: 'fullscreen', loader: resolveLanding },
 } satisfies Meta<typeof Root>;
 
 export default meta;

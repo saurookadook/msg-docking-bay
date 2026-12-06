@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Server } from 'miragejs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -65,7 +65,9 @@ describe('Root', () => {
     localStorage.setItem(SHIFT_LS_KEY, JSON.stringify('night'));
     renderWithProviders({ initialEntries: ['/'] });
 
-    expect(await screen.findByRole('radio', { name: 'Night' })).toBeChecked();
+    // NOTE: the toggle shows `auto` until `hydrateShift` runs after mount.
+    const nightRadio = await screen.findByRole('radio', { name: 'Night' });
+    await waitFor(() => expect(nightRadio).toBeChecked());
     expect(document.documentElement).toHaveAttribute('data-shift', 'night');
   });
 
@@ -173,6 +175,22 @@ describe('Root', () => {
       ).toBeVisible();
       expect(sessionStorage.getItem(HANGAR_NOTICE_SS_KEY)).toBeNull();
       expect(screen.getByRole('radio', { name: 'Wiki' })).toBeChecked();
+    });
+  });
+
+  describe('on an in-app navigation', () => {
+    it('does not resolve the landing again, so a notice never shows twice', async () => {
+      const { router } = renderWithProviders({ initialEntries: ['/'] });
+      await screen.findByRole('banner');
+      sessionStorage.setItem(HANGAR_NOTICE_SS_KEY, JSON.stringify('context-lost'));
+
+      await act(() => router.navigate('/mobile-suits?offset=50'));
+
+      expect(
+        await screen.findByRole('heading', { level: 2, name: /Mobile Suits/ }),
+      ).toBeVisible();
+      expect(screen.queryByText(HANGAR_GATE_MESSAGES['context-lost'])).toBeNull();
+      expect(sessionStorage.getItem(HANGAR_NOTICE_SS_KEY)).toBe('"context-lost"');
     });
   });
 

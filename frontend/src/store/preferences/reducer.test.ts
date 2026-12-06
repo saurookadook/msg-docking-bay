@@ -5,8 +5,8 @@ import { SET_MODE, SET_SHIFT } from '@/store/actionTypes';
 import preferencesReducer, { initialPreferencesStateSlice } from './reducer';
 
 describe('preferencesReducer', () => {
-  it('starts in wiki mode on the auto shift', () => {
-    expect(initialPreferencesStateSlice).toEqual({ mode: 'wiki', shift: 'auto' });
+  it('starts with no mode, on the auto shift', () => {
+    expect(initialPreferencesStateSlice).toEqual({ mode: null, shift: 'auto' });
   });
 
   it('records the mode it is given', () => {
@@ -24,6 +24,6 @@ describe('preferencesReducer', () => {
         type: SET_SHIFT,
         payload: { preferences: { shift: 'night' } },
       }),
-    ).toEqual({ mode: 'wiki', shift: 'night' });
+    ).toEqual({ mode: null, shift: 'night' });
   });
 });

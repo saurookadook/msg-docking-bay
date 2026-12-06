@@ -45,28 +45,18 @@ describe('preferences actions', () => {
   });
 
   describe('hydrateMode', () => {
-    it('dispatches the stored mode without writing storage', () => {
-      localStorage.setItem(MODE_LS_KEY, JSON.stringify('hangar'));
+    it('dispatches the mode it is given, without touching storage', () => {
+      const getItem = vi.spyOn(Storage.prototype, 'getItem');
       const setItem = vi.spyOn(Storage.prototype, 'setItem');
       const dispatch = vi.fn();
 
-      hydrateMode({ dispatch });
+      hydrateMode({ dispatch, mode: 'hangar' });
 
+      expect(getItem).not.toHaveBeenCalled();
       expect(setItem).not.toHaveBeenCalled();
       expect(dispatch).toHaveBeenCalledWith({
         type: SET_MODE,
         payload: { preferences: { mode: 'hangar' } },
-      });
-    });
-
-    it('dispatches wiki when no mode is stored', () => {
-      const dispatch = vi.fn();
-
-      hydrateMode({ dispatch });
-
-      expect(dispatch).toHaveBeenCalledWith({
-        type: SET_MODE,
-        payload: { preferences: { mode: 'wiki' } },
       });
     });
   });

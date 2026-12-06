@@ -12,10 +12,11 @@ function isHangarGateReason(value: unknown): value is HangarGateReason {
 }
 
 /**
- * @description Stores why the hangar was shut under `HANGAR_NOTICE_SS_KEY`, so the page
- * that reloads into wiki mode can tell the visitor (`readHangarNotice`).
- * @note A failed write (storage disabled or full) is logged, not thrown: the page still
- * reloads into wiki mode, only without the reason.
+ * @description Stores why the hangar was shut under `HANGAR_NOTICE_SS_KEY`, so the next
+ * load can tell the visitor (`readHangarNotice`): the page that reloads into wiki mode,
+ * or the redirect that removes a refused `?view=hangar`.
+ * @note A failed write (storage disabled or full) is logged, not thrown: the next load
+ * is still in wiki mode, only without the reason.
  */
 export function storeHangarNotice(reason: HangarGateReason): void {
   try {
@@ -31,7 +32,8 @@ export function storeHangarNotice(reason: HangarGateReason): void {
  * `clearHangarNotice`, so the notice shows once.
  * @returns the stored reason, or `null` when none is stored, the value is not a reason,
  * or `sessionStorage` throws (storage disabled)
- * @note It only reads, so a render may call it (a `useState` initializer).
+ * @note The root loader reads it once per page load (`resolveLanding`), before anything
+ * renders.
  */
 export function readHangarNotice(): Nullable<HangarGateReason> {
   try {

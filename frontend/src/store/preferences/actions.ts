@@ -4,7 +4,6 @@ import type { HangarGateReason, Mode, Shift } from '@/types';
 import {
   applyShift,
   pageReload,
-  readStoredMode,
   readStoredShift,
   storeHangarNotice,
   storeMode,
@@ -32,14 +31,12 @@ export function dropHangarMode({
 }
 
 /**
- * @description Loads the stored mode into the store after mount (REACT-14).
- * @note It does not write storage back.
+ * @description Loads the landing mode, which the root loader resolved and stored
+ * (`resolveLanding`), into the store after mount (REACT-14).
+ * @note It neither reads nor writes storage.
  */
-export function hydrateMode({ dispatch }: BaseAction): void {
-  return dispatch({
-    type: SET_MODE,
-    payload: { preferences: { mode: readStoredMode() } },
-  });
+export function hydrateMode({ dispatch, mode }: BaseAction & { mode: Mode }): void {
+  return dispatch({ type: SET_MODE, payload: { preferences: { mode } } });
 }
 
 /** @description Switches the deck to `shift`: applies it, stores it, and records it. */
