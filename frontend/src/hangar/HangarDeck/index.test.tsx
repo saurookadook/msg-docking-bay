@@ -88,7 +88,7 @@ describe('HangarDeck', () => {
     expect(items.map((item) => within(item).getByRole('link').textContent)).toEqual(
       mockDeckSuits.slice(0, 24).map(({ name }) => name),
     );
-    expect(screen.getByRole('img', { name: 'MS deck 01: 24 cages' })).toContainElement(
+    expect(screen.getByRole('img', { name: 'MS deck 01: 24 cages' })).toBe(
       screen.getByRole('figure').querySelector('canvas'),
     );
   });

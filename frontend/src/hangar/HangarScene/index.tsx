@@ -1,6 +1,6 @@
 import { Canvas } from '@react-three/fiber';
 import classNames from 'classnames';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 import type { HangarCage } from '@/hangar/types';
 import { useDeckPalette } from '@/hangar/utils';
@@ -9,25 +9,43 @@ import { HangarSet } from './components';
 
 import './styles.css';
 
-export type HangarSceneProps = React.HTMLAttributes<HTMLDivElement> & {
+export type HangarSceneProps = Omit<
+  React.HTMLAttributes<HTMLDivElement>,
+  'aria-label' | 'role'
+> & {
   cages: HangarCage[];
+  /** @description The scene's name as an image to assistive technology. */
+  label: string;
   /** @description Called when the browser takes the canvas's WebGL context away. */
   onContextLost?: () => void;
 };
 
 /**
  * @description The hangar deck in 3D: one cage per entry in `cages`, in rows of six, under
- * an orbiting camera. It renders on demand, so a still deck costs no frames.
+ * an orbiting camera. It renders on demand, so a still deck costs no frames. Its canvas is
+ * an image named `label` to assistive technology.
  * @note Takes props only: nothing inside the canvas reads the store or the router.
  */
 export function HangarScene({
   cages,
   className,
+  label,
   onContextLost,
   ...props
 }: HangarSceneProps) {
   const palette = useDeckPalette();
   const wrapperRef = useRef<HTMLDivElement>(null);
+
+  // NOTE: R3F renders the canvas itself and puts `Canvas`'s HTML props on its own
+  // wrapper, so the role and name go on through the ref R3F hands the canvas to.
+  const nameCanvas = useCallback(
+    (canvas: HTMLCanvasElement | null) => {
+      if (canvas == null) return;
+      canvas.setAttribute('role', 'img');
+      canvas.setAttribute('aria-label', label);
+    },
+    [label],
+  );
 
   useEffect(() => {
     const wrapper = wrapperRef.current;
@@ -51,7 +69,7 @@ export function HangarScene({
 
   return (
     <div className={classNames('hangar-scene', className)} ref={wrapperRef} {...props}>
-      <Canvas dpr={[1, 2]} frameloop="demand">
+      <Canvas dpr={[1, 2]} frameloop="demand" ref={nameCanvas}>
         <HangarSet cages={cages} palette={palette} />
       </Canvas>
     </div>

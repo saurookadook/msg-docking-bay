@@ -93,11 +93,10 @@ export function HangarDeck({ className, onContextLost, ...props }: HangarDeckPro
   return (
     <figure className={classNames(className)} {...props} id="hangar-deck">
       <HangarScene
-        aria-label={`${DECK_LABEL}: ${cageCount}`}
         cages={cages}
         className="hangar-deck-scene"
+        label={`${DECK_LABEL}: ${cageCount}`}
         onContextLost={onContextLost}
-        role="img"
       />
       <figcaption className="hangar-deck-cages visually-hidden">
         <ol>

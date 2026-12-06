@@ -10,6 +10,7 @@ const meta = {
   component: HangarScene,
   args: {
     cages: mockHangarCages,
+    label: 'MS deck 01',
     onContextLost: fn(),
     // NOTE: the scene fills its container; the hangar deck sizes it in the app.
     style: { blockSize: 'min(80vh, 48rem)' },
