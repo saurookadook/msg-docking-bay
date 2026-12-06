@@ -69,8 +69,8 @@ const isSamePalette = (a: DeckPalette, b: DeckPalette) =>
 /**
  * @description The deck's colours, read from the design tokens. Re-reads when the shift
  * (`<html data-shift>`) or the OS colour scheme changes.
- * @note A changed palette re-renders the scene with new colour props, and R3F
- * invalidates a `frameloop="demand"` canvas whenever it applies props.
+ * @note The hook runs outside the canvas; `HangarSet` asks the canvas for a frame when
+ * the palette changes.
  */
 export function useDeckPalette(): DeckPalette {
   const [palette, setPalette] = useState(readDeckPalette);

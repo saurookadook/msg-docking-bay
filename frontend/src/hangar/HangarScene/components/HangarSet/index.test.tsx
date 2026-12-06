@@ -1,4 +1,6 @@
+import { useStore } from '@react-three/fiber';
 import ReactThreeTestRenderer from '@react-three/test-renderer';
+import { act } from 'react';
 import {
   type HemisphereLight,
   type InstancedMesh,
@@ -64,6 +66,43 @@ describe('HangarSet', () => {
   afterEach(async () => {
     await renderer?.unmount();
     renderer = undefined;
+  });
+
+  describe('when the palette changes', () => {
+    it('asks the on-demand canvas for a frame', async () => {
+      let store: ReturnType<typeof useStore> | undefined;
+      function StoreProbe() {
+        store = useStore();
+        return null;
+      }
+      const palette = readDeckPalette();
+      renderer = await ReactThreeTestRenderer.create(
+        <>
+          <StoreProbe />
+          <HangarSet cages={mockSmallHangarCages} palette={palette} />
+        </>,
+      );
+      const invalidate = vi.fn();
+      // NOTE: a frame already drawn stops R3F invalidating on prop changes, as on a
+      // running canvas, so only the scene's own requests reach the spy. The swap
+      // re-runs every effect that depends on `invalidate`, so the spy starts clear.
+      act(() => {
+        store!.setState((state) => ({
+          internal: { ...state.internal, frames: 1 },
+          invalidate,
+        }));
+      });
+      invalidate.mockClear();
+
+      await renderer.update(
+        <>
+          <StoreProbe />
+          <HangarSet cages={mockSmallHangarCages} palette={readDeckPalette()} />
+        </>,
+      );
+
+      expect(invalidate).toHaveBeenCalledOnce();
+    });
   });
 
   describe('with a full deck', () => {

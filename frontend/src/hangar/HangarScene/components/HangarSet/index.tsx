@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useThree } from '@react-three/fiber';
+import { useEffect, useMemo } from 'react';
 
 import type { DeckPalette, HangarCage } from '@/hangar/types';
 import {
@@ -43,6 +44,12 @@ export function HangarSet({ cages, palette }: HangarSetProps) {
   );
   const materials = useSceneMaterials(palette);
   const { extents, rig, slots, sodiumPositions } = layout;
+  const invalidate = useThree((state) => state.invalidate);
+
+  // NOTE: the canvas renders on demand, so a new palette asks for a frame.
+  useEffect(() => {
+    invalidate();
+  }, [invalidate, palette]);
 
   return (
     <>
