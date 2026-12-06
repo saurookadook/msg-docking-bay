@@ -27,7 +27,6 @@ export type HangarSetProps = {
 /**
  * @description Everything inside the hangar's `<Canvas>`: the camera, lights, deck,
  * cages, catwalks and crane, and each cage's placeholder suit or status lamp.
- * @note A `ready` cage without a height shows neither a placeholder nor a lamp.
  */
 export function HangarSet({ cages, palette }: HangarSetProps) {
   const count = cages.length;
@@ -72,7 +71,6 @@ export function HangarSet({ cages, palette }: HangarSetProps) {
             />
           );
         }
-        if (cage.heightM == null) return null;
         return (
           <MechPlaceholder
             heightM={cage.heightM}

@@ -1,5 +1,5 @@
 import type { MobileSuitCardEntity, MobileSuitDetailEntity } from '@/api';
-import type { HangarCage, HangarCageStatus } from '@/hangar/types';
+import type { CageLampStatus, HangarCage } from '@/hangar/types';
 import type { DetailsBySlug } from '@/store';
 import { lineupHeight } from '@/utils';
 
@@ -32,7 +32,7 @@ export function toCages({
 // NOTE: a fixed locale, so the list reads the same everywhere (and in tests).
 const metresFormat = new Intl.NumberFormat('en', { maximumFractionDigits: 2 });
 
-const STATUS_WORDS: Record<Exclude<HangarCageStatus, 'ready'>, string> = {
+const STATUS_WORDS: Record<CageLampStatus, string> = {
   'no-data': 'No height on file',
   offline: 'Offline',
   pending: 'Scanning',
@@ -42,7 +42,7 @@ const STATUS_WORDS: Record<Exclude<HangarCageStatus, 'ready'>, string> = {
  * @description What the cage list says of a cage: its suit's height (`18 m`), or its
  * status in words while it has none.
  */
-export function cageReadout({ heightM, status }: HangarCage): string {
-  if (status === 'ready' && heightM != null) return `${metresFormat.format(heightM)} m`;
-  return status === 'ready' ? STATUS_WORDS['no-data'] : STATUS_WORDS[status];
+export function cageReadout(cage: HangarCage): string {
+  if (cage.status === 'ready') return `${metresFormat.format(cage.heightM)} m`;
+  return STATUS_WORDS[cage.status];
 }

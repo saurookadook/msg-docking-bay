@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createHangarCageMock } from '@/__mocks__/hangarMocks';
+import { createHangarCageMock, createLitCageMock } from '@/__mocks__/hangarMocks';
 import {
   mockRx782Gundam,
   mockRx782GundamBaseSheet,
@@ -137,15 +137,9 @@ describe('toCages', () => {
     it('reads every other status in words', () => {
       expect(
         (['pending', 'offline', 'no-data'] as const).map((status) =>
-          cageReadout(createHangarCageMock({ heightM: undefined, status })),
+          cageReadout(createLitCageMock({ status })),
         ),
       ).toEqual(['Scanning', 'Offline', 'No height on file']);
-    });
-
-    it('reads a ready cage without a height as having none on file', () => {
-      expect(cageReadout(createHangarCageMock({ heightM: undefined }))).toBe(
-        'No height on file',
-      );
     });
   });
 });

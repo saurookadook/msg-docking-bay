@@ -14,11 +14,7 @@ import {
 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  createHangarCageMock,
-  mockHangarCages,
-  mockSmallHangarCages,
-} from '@/__mocks__/hangarMocks';
+import { mockHangarCages, mockSmallHangarCages } from '@/__mocks__/hangarMocks';
 import type { HangarCage } from '@/hangar/types';
 import { cageSlots, deckExtents, readDeckPalette, toSceneUnits } from '@/hangar/utils';
 
@@ -201,14 +197,6 @@ describe('HangarSet', () => {
         ['cage-lamp-ms-09-dom', 'offline', palette.lampOffline.getHex()],
         ['cage-lamp-rgm-79-gm', 'no-data', palette.lampNoData.getHex()],
       ]);
-    });
-
-    it('shows neither a placeholder nor a lamp for a ready cage with no height', async () => {
-      const scene = await renderSet([createHangarCageMock({ heightM: undefined })]);
-
-      expect(findByNamePrefix(scene, 'mech-placeholder-')).toEqual([]);
-      expect(findByNamePrefix(scene, 'cage-lamp-')).toEqual([]);
-      expect(getObject<InstancedMesh>(scene, 'cage-frames').count).toBe(1);
     });
   });
 

@@ -11,16 +11,26 @@ export type HangarCageStatus = 'pending' | 'offline' | 'no-data' | 'ready';
 /** @description The statuses that light a cage's lamp: every one but `ready`. */
 export type CageLampStatus = Exclude<HangarCageStatus, 'ready'>;
 
-/** @description One cage on the hangar deck, and the suit it holds. */
-export type HangarCage = {
+/** @description The suit a cage holds. */
+export type HangarCageSuit = {
   /** @note The suit's slug, which keys the cage and names its meshes. */
   slug: string;
   name: string;
   modelNumber: Nullable<string>;
-  status: HangarCageStatus;
-  /** @description The suit's height in metres; only a `ready` cage has one. */
-  heightM?: number;
 };
+
+/** @description A cage whose suit stands in it at its height. */
+export type ReadyHangarCage = HangarCageSuit & {
+  status: 'ready';
+  /** @description The suit's height in metres. */
+  heightM: number;
+};
+
+/** @description A cage with no suit standing in it: its lamp shows why. */
+export type LitHangarCage = HangarCageSuit & { status: CageLampStatus };
+
+/** @description One cage on the hangar deck, and the suit it holds. */
+export type HangarCage = ReadyHangarCage | LitHangarCage;
 
 /** @description The names of the deck's colours. */
 export type DeckPaletteKey =
