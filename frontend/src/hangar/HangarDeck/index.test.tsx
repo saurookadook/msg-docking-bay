@@ -143,6 +143,18 @@ describe('HangarDeck', () => {
     );
   });
 
+  it('captions the scene with the cage list alone', async () => {
+    server = makeMirageServer({ environment: 'test', overrides: mockDeckRoutes() });
+    renderDeck();
+
+    await findCageItems();
+
+    const caption = screen.getByRole('figure').querySelector('figcaption');
+    expect(caption?.children).toHaveLength(1);
+    expect(caption?.firstElementChild).toBe(within(caption!).getByRole('list'));
+    expect(caption).not.toHaveTextContent('24 cages');
+  });
+
   it('keeps the cage list visually hidden', async () => {
     server = makeMirageServer({ environment: 'test', overrides: mockDeckRoutes() });
     renderDeck();

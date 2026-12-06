@@ -100,9 +100,6 @@ export function HangarDeck({ className, onContextLost, ...props }: HangarDeckPro
         role="img"
       />
       <figcaption className="hangar-deck-cages visually-hidden">
-        <p className="stencil-label">
-          {DECK_LABEL} · {cageCount}
-        </p>
         <ol>
           {cages.map((cage) => (
             <li key={cage.slug}>
