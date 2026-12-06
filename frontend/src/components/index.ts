@@ -19,6 +19,7 @@ export * from './RosterBody';
 export * from './RosterTable';
 export * from './RosterTable/mobileSuitColumns';
 export * from './RosterTable/rosterColumns';
+export * from './SegmentedToggle';
 export * from './ShiftToggle';
 export * from './SourceCitations';
 export * from './SpecPlate';

@@ -1,15 +1,13 @@
-import classNames from 'classnames';
-import { useId } from 'react';
-
+import { SegmentedToggle } from '@/components';
 import { MODES } from '@/constants';
 import type { Mode } from '@/types';
-
-import './styles.css';
 
 const MODE_LABELS: Record<Mode, string> = {
   hangar: 'Hangar',
   wiki: 'Wiki',
 };
+
+const MODE_OPTIONS = MODES.map((mode) => ({ value: mode, label: MODE_LABELS[mode] }));
 
 export type ModeToggleProps = Omit<
   React.HTMLAttributes<HTMLFieldSetElement>,
@@ -28,33 +26,14 @@ export type ModeToggleProps = Omit<
  * @description The deck's view breaker, beside the shift breaker: Wiki shows the pages,
  * Hangar the three.js deck.
  */
-export function ModeToggle({
-  className,
-  mode,
-  onModeChange,
-  ...props
-}: ModeToggleProps) {
-  const inputIDPrefix = useId();
-
+export function ModeToggle({ mode, onModeChange, ...props }: ModeToggleProps) {
   return (
-    <fieldset className={classNames('mode-toggle', className)} {...props}>
-      <legend className="stencil-label">View</legend>
-      {MODES.map((option) => {
-        const inputID = `${inputIDPrefix}-${option}`;
-        return (
-          <div className="mode-toggle-option" key={option}>
-            <input
-              checked={option === mode}
-              id={inputID}
-              name={`${inputIDPrefix}-mode`}
-              onChange={() => onModeChange(option)}
-              type="radio"
-              value={option}
-            />
-            <label htmlFor={inputID}>{MODE_LABELS[option]}</label>
-          </div>
-        );
-      })}
-    </fieldset>
+    <SegmentedToggle
+      legend="View"
+      onChange={onModeChange}
+      options={MODE_OPTIONS}
+      value={mode}
+      {...props}
+    />
   );
 }
