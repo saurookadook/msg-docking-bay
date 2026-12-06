@@ -1,7 +1,7 @@
 import type { MobileSuitCardEntity, MobileSuitDetailEntity } from '@/api';
 import type { CageLampStatus, HangarCage } from '@/hangar/types';
 import type { DetailsBySlug } from '@/store';
-import { lineupHeight } from '@/utils';
+import { lineupHeight, selectSpecSheet } from '@/utils';
 
 import { metres } from './layout';
 
@@ -9,9 +9,9 @@ import { metres } from './layout';
  * @description One cage per suit card, in the cards' order, each in the state of its
  * suit's detail: `pending` while it waits or loads, `offline` once it failed, `no-data`
  * when it loaded without a height, and `ready`, with `heightM`, when it has one.
- * @note The height is read from the suit's first spec sheet, the one its dossier shows
- * without a `?spec=` (`selectSpecSheetIndex`), through `lineupHeight`: the overall
- * height, or else the head height, as the dossier's height lineup draws it.
+ * @note The height is read from the spec sheet the suit's dossier shows without a
+ * `?spec=` (`selectSpecSheet`), through `lineupHeight`: the overall height, or else the
+ * head height, as the dossier's height lineup draws it.
  */
 export function toCages({
   cards,
@@ -25,7 +25,11 @@ export function toCages({
     const cage = { modelNumber, name, slug };
     if (detailState?.errorMessage != null) return { ...cage, status: 'offline' };
     if (detailState?.detail == null) return { ...cage, status: 'pending' };
-    const height = lineupHeight(detailState.detail.spec_sheets[0] ?? null);
+    const { selected } = selectSpecSheet({
+      sheets: detailState.detail.spec_sheets,
+      spec: null,
+    });
+    const height = lineupHeight(selected?.sheet ?? null);
     if (height == null) return { ...cage, status: 'no-data' };
     return { ...cage, heightM: metres(height.metres), status: 'ready' };
   });

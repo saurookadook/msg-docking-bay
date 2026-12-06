@@ -5,9 +5,10 @@ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'v
 
 import {
   createDeckRoutesMock,
-  mockDeckNoDataSlugs,
+  createSuitHeightMock,
+  mockDeckHeightlessSheetSlug,
+  mockDeckNoSheetSlug,
   mockDeckOfflineSlugs,
-  mockDeckSuitHeight,
   mockDeckSuits,
   mockDeckUnnumberedSlug,
 } from '@/__mocks__/hangarDeckMocks';
@@ -119,15 +120,15 @@ describe('HangarDeck', () => {
     );
     expect(readouts['ms-06f-zaku-ii']).toHaveTextContent('Zaku IIMS-06F17.5 m');
     expect(readouts['rx-78-2-gundam']).toHaveTextContent('18 m');
-    expect(readouts['deck-suit-05']).toHaveTextContent(`${mockDeckSuitHeight(5)} m`);
+    expect(readouts['deck-suit-05']).toHaveTextContent(`${createSuitHeightMock(5)} m`);
     for (const slug of mockDeckOfflineSlugs) {
       expect(readouts[slug]).toHaveTextContent(/Offline$/);
     }
-    for (const slug of mockDeckNoDataSlugs) {
+    for (const slug of [mockDeckHeightlessSheetSlug, mockDeckNoSheetSlug]) {
       expect(readouts[slug]).toHaveTextContent(/No height on file$/);
     }
     expect(readouts[mockDeckUnnumberedSlug]).toHaveTextContent(
-      `Deck Suit 24${mockDeckSuitHeight(24)} m`,
+      `Deck Suit 24${createSuitHeightMock(24)} m`,
     );
   });
 

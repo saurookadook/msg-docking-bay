@@ -7,8 +7,8 @@ import {
   CAGE_SIZE_M,
   CAGE_SPACING_M,
   cageSlots,
-  cameraRig,
   CRANE_RAIL_HEIGHT_M,
+  deckCameraLayout,
   deckExtents,
   HANGAR_ROW_SIZE,
   metres,
@@ -40,7 +40,7 @@ describe('layout', () => {
     it('sizes a full deck of 24 cages as 4 rows of 6', () => {
       const extents = deckExtents(24);
 
-      expect(extents).toMatchObject({ rows: 4, columns: HANGAR_ROW_SIZE });
+      expect(extents).toMatchObject({ count: 24, rows: 4, columns: HANGAR_ROW_SIZE });
       expect(extents.rowWidth).toBeCloseTo(toSceneUnits(metres(5 * 16 + 14)));
       expect(extents.width).toBeCloseTo(toSceneUnits(metres(5 * 16 + 14 + 24)));
       expect(extents.depth).toBeCloseTo(toSceneUnits(metres(3 * 28 + 12 + 24)));
@@ -63,7 +63,7 @@ describe('layout', () => {
 
   describe('cageSlots', () => {
     it('gives one slot per cage, filling rows of 6 front first, left to right', () => {
-      const slots = cageSlots(8);
+      const slots = cageSlots(deckExtents(8));
 
       expect(slots).toHaveLength(8);
       expect(slots.map(({ column, row }) => [row, column])).toEqual([
@@ -79,7 +79,7 @@ describe('layout', () => {
     });
 
     it('spaces the cages evenly, centred, and stands them on the floor', () => {
-      const slots = cageSlots(6);
+      const slots = cageSlots(deckExtents(6));
 
       expect(slots[0].position[0]).toBeCloseTo(
         toSceneUnits(metres(-2.5 * CAGE_SPACING_M)),
@@ -91,7 +91,7 @@ describe('layout', () => {
     });
 
     it('lines a short last row up under the full rows', () => {
-      const slots = cageSlots(8);
+      const slots = cageSlots(deckExtents(8));
 
       expect(slots[6].position[0]).toBe(slots[0].position[0]);
       expect(slots[6].position[2]).toBeLessThan(slots[0].position[2]);
@@ -100,7 +100,7 @@ describe('layout', () => {
 
   describe('sodiumLightPositions', () => {
     it('hangs two lights over the aisle in front of each row', () => {
-      const positions = sodiumLightPositions(24);
+      const positions = sodiumLightPositions(deckExtents(24));
       const { rowZs } = deckExtents(24);
 
       expect(positions).toHaveLength(8);
@@ -110,10 +110,10 @@ describe('layout', () => {
     });
   });
 
-  describe('cameraRig', () => {
+  describe('deckCameraLayout', () => {
     it('starts within its distance limits, above the deck', () => {
       const { maxDistance, maxPolarAngle, minDistance, position, target } =
-        cameraRig(24);
+        deckCameraLayout(deckExtents(24));
       const distance = Math.hypot(
         position[0] - target[0],
         position[1] - target[1],
@@ -128,7 +128,9 @@ describe('layout', () => {
     });
 
     it('stands further back from a bigger deck', () => {
-      expect(cameraRig(24).position[2]).toBeGreaterThan(cameraRig(6).position[2]);
+      expect(deckCameraLayout(deckExtents(24)).position[2]).toBeGreaterThan(
+        deckCameraLayout(deckExtents(6)).position[2],
+      );
     });
   });
 });

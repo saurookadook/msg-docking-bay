@@ -14,7 +14,7 @@ import { requestPathsFor, stubMatchMedia, stubWebGL2 } from '@/utils/testing';
 import { AppStoreProvider } from './AppStoreProvider';
 import type { DetailsBySlug } from './catalogList';
 import { useCatalogDetails, useHangarGate, useMode } from './hooks';
-import { fetchMobileSuit } from './mobile-suits/actions';
+import { fetchMobileSuit, selectMobileSuitDetails } from './mobile-suits/actions';
 import { initialAppState, type AppState } from './reducer';
 
 // NOTE: with its limit fixed, nothing the detail queue is given makes
@@ -27,9 +27,6 @@ vi.mock('@/utils', async (importOriginal) => {
     runWithConcurrency: vi.fn(actualUtils.runWithConcurrency),
   };
 });
-
-const selectMobileSuitDetails = (appState: AppState) =>
-  appState.mobileSuits.detailsBySlug;
 
 /** @description Four suits Mirage knows, then two it answers with a 404. */
 const mockQueuedSlugs = [

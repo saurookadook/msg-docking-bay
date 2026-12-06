@@ -1,16 +1,7 @@
-import type { Material, Vector3Tuple } from 'three';
-
-import type { Metres } from '@/hangar/types';
+import type { CageMarkerProps, Metres } from '@/hangar/types';
 import { toSceneUnits, UNIT_BOX_GEOMETRY } from '@/hangar/utils';
 
-export type MechPlaceholderProps = {
-  heightM: Metres;
-  material: Material;
-  /** @description The centre of its cage's floor, in scene units. */
-  position: Vector3Tuple;
-  /** @note The suit's slug, which keys its cage and names its mesh. */
-  slug: string;
-};
+export type MechPlaceholderProps = CageMarkerProps & { heightM: Metres };
 
 /**
  * @description A box standing in a cage at the suit's real height, until F8's procedural

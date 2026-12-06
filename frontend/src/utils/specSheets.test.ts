@@ -7,7 +7,7 @@ import {
 } from '@/__mocks__/mobileSuitMocks';
 import type { MobileSuitSpecSheetEntity } from '@/api';
 
-import { selectSpecSheetIndex, specSheetEntries } from './specSheets';
+import { selectSpecSheet, selectSpecSheetIndex, specSheetEntries } from './specSheets';
 
 const baseSheet = mockRx782GundamBaseSheet;
 const magnetCoatingSheet = mockRx782GundamMagnetCoatingSheet;
@@ -80,6 +80,34 @@ describe('specSheets', () => {
     ])('picks %o as sheet %i', (spec, index) => {
       const entries = specSheetEntries([baseSheet, magnetCoatingSheet]);
       expect(selectSpecSheetIndex({ entries, spec })).toBe(index);
+    });
+  });
+
+  describe('selectSpecSheet', () => {
+    it("selects the sheet '?spec=' names, with every entry", () => {
+      const { entries, index, selected } = selectSpecSheet({
+        sheets: [baseSheet, magnetCoatingSheet],
+        spec: 'magnet-coating',
+      });
+
+      expect(entries.map(({ key }) => key)).toEqual(['base', 'magnet-coating']);
+      expect(index).toBe(1);
+      expect(selected?.sheet).toBe(magnetCoatingSheet);
+    });
+
+    it('selects the first sheet without a spec', () => {
+      expect(
+        selectSpecSheet({ sheets: [baseSheet, magnetCoatingSheet], spec: null })
+          .selected?.sheet,
+      ).toBe(baseSheet);
+    });
+
+    it('selects nothing for a suit with no sheet', () => {
+      expect(selectSpecSheet({ sheets: [], spec: null })).toEqual({
+        entries: [],
+        index: 0,
+        selected: null,
+      });
     });
   });
 });

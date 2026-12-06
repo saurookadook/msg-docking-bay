@@ -129,7 +129,7 @@ describe('HangarSet', () => {
     it('draws one cage frame per cage, at its slot', async () => {
       const scene = await renderSet(mockHangarCages);
       const frames = getObject<InstancedMesh>({ name: 'cage-frames', scene });
-      const slots = cageSlots(mockHangarCages.length);
+      const slots = cageSlots(deckExtents(mockHangarCages.length));
 
       expect(frames.count).toBe(24);
       expect(
@@ -214,7 +214,7 @@ describe('HangarSet', () => {
       ]);
       expect(zaku.scale.y).toBeCloseTo(toSceneUnits(metres(17.5)));
       expect(zaku.position.y).toBeCloseTo(toSceneUnits(metres(17.5)) / 2);
-      expect(zaku.position.x).toBeCloseTo(cageSlots(5)[1].position[0]);
+      expect(zaku.position.x).toBeCloseTo(cageSlots(deckExtents(5))[1].position[0]);
       expect(zaku.material).toBe(placeholders[0].material);
     });
 

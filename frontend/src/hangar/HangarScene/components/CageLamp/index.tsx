@@ -1,17 +1,8 @@
-import type { Material, Vector3Tuple } from 'three';
-
-import type { CageLampStatus } from '@/hangar/types';
+import type { CageLampStatus, CageMarkerProps } from '@/hangar/types';
 import { CAGE_SIZE_M, LAMP_GEOMETRY, metres, toSceneUnits } from '@/hangar/utils';
 
-export type CageLampProps = {
-  /** @description The lamp material for `status`, shared by every lamp in that state. */
-  material: Material;
-  /** @description The centre of its cage's floor, in scene units. */
-  position: Vector3Tuple;
-  /** @note The suit's slug, which keys its cage and names its mesh. */
-  slug: string;
-  status: CageLampStatus;
-};
+/** @description `material` is the lamp material for `status`. */
+export type CageLampProps = CageMarkerProps & { status: CageLampStatus };
 
 /**
  * @description A status lamp on the front of an empty cage's top beam: amber while the

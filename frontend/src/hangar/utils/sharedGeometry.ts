@@ -34,24 +34,25 @@ function beam({
 
 function buildCageFrame(): ReturnType<typeof mergeGeometries> {
   const { depth, height, width } = CAGE_SIZE_M;
-  const halfX = width / 2 - BEAM_M / 2;
-  const halfZ = depth / 2 - BEAM_M / 2;
+  // NOTE: where each corner post's centre sits, inset half a beam from the frame's edge.
+  const postX = width / 2 - BEAM_M / 2;
+  const postZ = depth / 2 - BEAM_M / 2;
   const topY = metres(height - BEAM_M / 2);
   const corners = [
-    [-halfX, -halfZ],
-    [halfX, -halfZ],
-    [-halfX, halfZ],
-    [halfX, halfZ],
+    [-postX, -postZ],
+    [postX, -postZ],
+    [-postX, postZ],
+    [postX, postZ],
   ].map(([x, z]) => [metres(x), metres(z)] as const);
   const posts = corners.map(([x, z]) =>
     beam({ size: [BEAM_M, height, BEAM_M], at: [x, metres(height / 2), z] }),
   );
-  const crossBeams = [-halfZ, halfZ].map((z) =>
+  const crossBeams = [-postZ, postZ].map((z) =>
     beam({ size: [width, BEAM_M, BEAM_M], at: [metres(0), topY, metres(z)] }),
   );
   // NOTE: the side rails at catwalk height stand in for the cage's fold-out gantries.
   const sideRails = [topY, CATWALK_HEIGHT_M].flatMap((y) =>
-    [-halfX, halfX].map((x) =>
+    [-postX, postX].map((x) =>
       beam({ size: [BEAM_M, BEAM_M, depth], at: [metres(x), y, metres(0)] }),
     ),
   );

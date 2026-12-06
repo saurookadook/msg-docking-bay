@@ -1,4 +1,4 @@
-import type { Color } from 'three';
+import type { Color, Material, Vector3Tuple } from 'three';
 
 import type { Nullable } from '@/types';
 
@@ -29,6 +29,16 @@ export type HangarCageSuit = {
   slug: string;
   name: string;
   modelNumber: Nullable<string>;
+};
+
+/** @description The props every marker standing in a cage shares: a lamp or a suit. */
+export type CageMarkerProps = {
+  /** @description The marker's material, shared by every marker of its kind. */
+  material: Material;
+  /** @description The centre of its cage's floor, in scene units. */
+  position: Vector3Tuple;
+  /** @note The suit's slug, which keys its cage and names its mesh. */
+  slug: HangarCageSuit['slug'];
 };
 
 /** @description A cage whose suit stands in it at its height. */

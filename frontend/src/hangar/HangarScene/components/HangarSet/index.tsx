@@ -4,7 +4,7 @@ import { useEffect, useMemo } from 'react';
 import type { DeckPalette, HangarCage } from '@/hangar/types';
 import {
   cageSlots,
-  cameraRig,
+  deckCameraLayout,
   deckExtents,
   sodiumLightPositions,
   useSceneMaterials,
@@ -31,18 +31,18 @@ export type HangarSetProps = {
 export function HangarSet({ cages, palette }: HangarSetProps) {
   const count = cages.length;
   // NOTE: memoized on the count so the instanced meshes rewrite their matrices only when
-  // the deck changes size.
-  const layout = useMemo(
-    () => ({
-      extents: deckExtents(count),
-      rig: cameraRig(count),
-      slots: cageSlots(count),
-      sodiumPositions: sodiumLightPositions(count),
-    }),
-    [count],
-  );
+  // the deck changes size. The deck is sized once, and the rest is laid out from it.
+  const layout = useMemo(() => {
+    const extents = deckExtents(count);
+    return {
+      cameraLayout: deckCameraLayout(extents),
+      extents,
+      slots: cageSlots(extents),
+      sodiumPositions: sodiumLightPositions(extents),
+    };
+  }, [count]);
   const materials = useSceneMaterials(palette);
-  const { extents, rig, slots, sodiumPositions } = layout;
+  const { cameraLayout, extents, slots, sodiumPositions } = layout;
   const invalidate = useThree((state) => state.invalidate);
 
   // NOTE: the canvas renders on demand, so a new palette asks for a frame.
@@ -52,7 +52,7 @@ export function HangarSet({ cages, palette }: HangarSetProps) {
 
   return (
     <>
-      <CameraRig rig={rig} />
+      <CameraRig layout={cameraLayout} />
       <Lighting palette={palette} sodiumPositions={sodiumPositions} />
       <Deck extents={extents} materials={materials} />
       <Cages material={materials.steel} slots={slots} />

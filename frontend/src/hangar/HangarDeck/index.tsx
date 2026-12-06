@@ -7,6 +7,7 @@ import { cageReadout, toCages } from '@/hangar/utils';
 import {
   fetchMobileSuit,
   fetchMobileSuits,
+  selectMobileSuitDetails,
   useCatalogDetails,
   useCatalogList,
   type AppState,
@@ -16,10 +17,10 @@ import {
 import './styles.css';
 
 /** @description How many suits the deck holds: the first page of the suits list. */
-const DECK_SIZE = 24;
+const DECK_CAGE_COUNT = 24;
 
 /** @description The deck's API query: its first page, with no filters. */
-const DECK_QUERY = `limit=${DECK_SIZE}`;
+const DECK_QUERY = `limit=${DECK_CAGE_COUNT}`;
 
 // NOTE: the deck reads no search params, so the URL never filters or pages it.
 const NO_LIST_KEYS: readonly string[] = [];
@@ -32,9 +33,6 @@ function fetchDeckSuits({ dispatch }: BaseAction & { query: string }): Promise<v
 }
 
 const selectMobileSuits = (appState: AppState) => appState.mobileSuits.list;
-
-const selectMobileSuitDetails = (appState: AppState) =>
-  appState.mobileSuits.detailsBySlug;
 
 // NOTE: the deck's styles hang on the figure's `id`, so callers can't set it.
 export type HangarDeckProps = Omit<
@@ -59,11 +57,14 @@ export function HangarDeck({ className, onContextLost, ...props }: HangarDeckPro
     keys: NO_LIST_KEYS,
     selectList: selectMobileSuits,
   });
-  const [isStoredPageCurrent] = useState(
+  // NOTE: a snapshot taken once, at mount: whether the deck's page was already stored
+  // and settled then. It never updates, so a later refetch does not hide the deck.
+  const [wasStoredPageSettledAtMount] = useState(
     list.query === DECK_QUERY && !list.requestInProgress,
   );
   const isDeckPage =
-    list.query === DECK_QUERY && (isStoredPageCurrent || !list.requestInProgress);
+    list.query === DECK_QUERY &&
+    (wasStoredPageSettledAtMount || !list.requestInProgress);
   const cards = isDeckPage ? list.items : [];
   const detailsBySlug = useCatalogDetails({
     fetchDetail: fetchMobileSuit,

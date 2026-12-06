@@ -77,14 +77,15 @@ export function useDeckPalette(): DeckPalette {
   const [palette, setPalette] = useState(readDeckPalette);
 
   useEffect(() => {
-    function handleSchemeChange() {
+    /** @description Re-reads the palette on a shift change or an OS colour scheme change. */
+    function rereadPalette() {
       const readPalette = readDeckPalette();
       setPalette((current) =>
         isSamePalette(current, readPalette) ? current : readPalette,
       );
     }
 
-    const observer = new MutationObserver(handleSchemeChange);
+    const observer = new MutationObserver(rereadPalette);
     observer.observe(document.documentElement, {
       attributeFilter: ['data-shift'],
       attributes: true,
@@ -93,11 +94,11 @@ export function useDeckPalette(): DeckPalette {
       typeof window.matchMedia === 'function'
         ? window.matchMedia(DARK_SCHEME_QUERY)
         : null;
-    mediaQueryList?.addEventListener('change', handleSchemeChange);
+    mediaQueryList?.addEventListener('change', rereadPalette);
 
     return () => {
       observer.disconnect();
-      mediaQueryList?.removeEventListener('change', handleSchemeChange);
+      mediaQueryList?.removeEventListener('change', rereadPalette);
     };
   }, []);
 

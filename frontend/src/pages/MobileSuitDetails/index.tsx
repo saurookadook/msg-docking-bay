@@ -14,16 +14,13 @@ import {
 } from '@/components';
 import { UNIT_TYPE_LABELS } from '@/constants';
 import { NotFound } from '@/pages/NotFound';
-import { fetchMobileSuit, useCatalogDetail, type AppState } from '@/store';
+import { fetchMobileSuit, selectMobileSuitDetails, useCatalogDetail } from '@/store';
 import type { AppParams } from '@/types';
 import { joinParts } from '@/utils';
 
 import { SpecSheetTabs, SuitInfobox, SuitLineage } from './components';
 import { collectCitations, SOURCE_ID_PREFIX } from './utils/citations';
 import { useSpecSheetSelection } from './utils/hooks';
-
-const selectMobileSuitDetails = (appState: AppState) =>
-  appState.mobileSuits.detailsBySlug;
 
 const PAGE_ID = 'mobile-suit-details';
 const HEADING_ID = `${PAGE_ID}-title`;

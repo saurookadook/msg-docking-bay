@@ -100,3 +100,28 @@ export function selectSpecSheetIndex({
   const index = entries.findIndex(({ key }) => key === spec);
   return index === -1 ? 0 : index;
 }
+
+/** @description The spec sheet `?spec=` picks among a suit's sheets, with them all. */
+export type SpecSheetSelection = {
+  entries: SpecSheetEntry[];
+  /** @description The selected entry's place in `entries`. */
+  index: number;
+  /** @description The selected entry, or `null` for a suit with no sheet. */
+  selected: Nullable<SpecSheetEntry>;
+};
+
+/**
+ * @description The sheet a suit's dossier shows for `spec`: the entry it names, or the
+ * first. The one place that default is decided, for the dossier and the hangar alike.
+ */
+export function selectSpecSheet({
+  sheets,
+  spec,
+}: {
+  sheets: readonly MobileSuitSpecSheetEntity[];
+  spec: Nullable<string>;
+}): SpecSheetSelection {
+  const entries = specSheetEntries(sheets);
+  const index = selectSpecSheetIndex({ entries, spec });
+  return { entries, index, selected: entries[index] ?? null };
+}

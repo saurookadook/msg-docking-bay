@@ -57,6 +57,8 @@ export type CageSlot = {
 
 /** @description The deck's size and rows, in scene units, for a number of cages. */
 export type DeckExtents = {
+  /** @description How many cages the deck holds. */
+  count: number;
   rows: number;
   columns: number;
   width: SceneUnits;
@@ -80,6 +82,7 @@ export function deckExtents(count: number): DeckExtents {
     toSceneUnits(metres(((rows - 1) / 2 - row) * ROW_SPACING_M)),
   );
   return {
+    count,
     rows,
     columns,
     width: toSceneUnits(metres(rowWidthM + 2 * DECK_MARGIN_M)),
@@ -93,8 +96,7 @@ export function deckExtents(count: number): DeckExtents {
  * @description Places `count` cages in rows of `HANGAR_ROW_SIZE`, filling the front row
  * first, left to right. A short last row keeps the full rows' columns.
  */
-export function cageSlots(count: number): CageSlot[] {
-  const { columns, rowZs } = deckExtents(count);
+export function cageSlots({ columns, count, rowZs }: DeckExtents): CageSlot[] {
   return Array.from({ length: count }, (_, index) => {
     const row = Math.floor(index / HANGAR_ROW_SIZE);
     const column = index % HANGAR_ROW_SIZE;
@@ -104,8 +106,7 @@ export function cageSlots(count: number): CageSlot[] {
 }
 
 /** @description Two sodium lamps over the aisle in front of each row, in scene units. */
-export function sodiumLightPositions(count: number): Vector3Tuple[] {
-  const { rowWidth, rowZs } = deckExtents(count);
+export function sodiumLightPositions({ rowWidth, rowZs }: DeckExtents): Vector3Tuple[] {
   const y = toSceneUnits(SODIUM_LIGHT_HEIGHT_M);
   const zOffset = toSceneUnits(metres(CAGE_SIZE_M.depth / 2 + 4));
   return rowZs.flatMap((z): Vector3Tuple[] => [
@@ -115,7 +116,7 @@ export function sodiumLightPositions(count: number): Vector3Tuple[] {
 }
 
 /** @description Where the camera starts and how far the orbit controls let it go. */
-export type CameraRig = {
+export type DeckCameraLayout = {
   position: Vector3Tuple;
   target: Vector3Tuple;
   minDistance: SceneUnits;
@@ -127,8 +128,7 @@ export type CameraRig = {
 /**
  * @description Frames the whole deck from above the front edge, looking down the rows.
  */
-export function cameraRig(count: number): CameraRig {
-  const { width, depth } = deckExtents(count);
+export function deckCameraLayout({ depth, width }: DeckExtents): DeckCameraLayout {
   const span = Math.max(width, depth);
   const target: Vector3Tuple = [0, toSceneUnits(metres(8)), 0];
   const position: Vector3Tuple = [0, span * 0.55, depth / 2 + span * 0.6];

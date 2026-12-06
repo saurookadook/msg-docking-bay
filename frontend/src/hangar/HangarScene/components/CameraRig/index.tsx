@@ -1,9 +1,9 @@
 import { OrbitControls, PerspectiveCamera } from '@react-three/drei';
 
-import type { CameraRig as CameraRigLayout } from '@/hangar/utils';
+import type { DeckCameraLayout } from '@/hangar/utils';
 
 export type CameraRigProps = {
-  rig: CameraRigLayout;
+  layout: DeckCameraLayout;
 };
 
 /**
@@ -11,8 +11,8 @@ export type CameraRigProps = {
  * never below the deck. drei's controls invalidate a `frameloop="demand"` canvas on
  * every change.
  */
-export function CameraRig({ rig }: CameraRigProps) {
-  const { maxDistance, maxPolarAngle, minDistance, position, target } = rig;
+export function CameraRig({ layout }: CameraRigProps) {
+  const { maxDistance, maxPolarAngle, minDistance, position, target } = layout;
 
   return (
     <>

@@ -8,6 +8,8 @@ import type {
 } from '@/hangar';
 import { metres } from '@/hangar/utils';
 
+import { createSuitHeightMock } from './hangarDeckMocks';
+
 const MOCK_CAGE_SUIT: HangarCageSuit = {
   slug: 'rx-78-2-gundam',
   name: 'Gundam',
@@ -50,7 +52,7 @@ export const mockHangarCages: HangarCage[] = Array.from({ length: 24 }, (_, inde
     modelNumber: `MS-${String(index + 1).padStart(2, '0')}`,
   };
   return status === 'ready'
-    ? createHangarCageMock({ ...suit, heightM: metres(12 + ((index * 7) % 29)) })
+    ? createHangarCageMock({ ...suit, heightM: metres(createSuitHeightMock(index)) })
     : createLitCageMock({ ...suit, status });
 });
 
