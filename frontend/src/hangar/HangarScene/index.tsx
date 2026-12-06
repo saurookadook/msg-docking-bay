@@ -4,6 +4,7 @@ import { useCallback } from 'react';
 
 import type { HangarCage } from '@/hangar/types';
 import { useDeckPalette } from '@/hangar/utils';
+import type { Nullable } from '@/types';
 
 import { HangarSet } from './components';
 
@@ -38,7 +39,7 @@ export function HangarScene({
   // NOTE: R3F renders the canvas itself and puts `Canvas`'s HTML props on its own
   // wrapper, so the role and name go on through the ref R3F hands the canvas to.
   const nameCanvas = useCallback(
-    (canvas: HTMLCanvasElement | null) => {
+    (canvas: Nullable<HTMLCanvasElement>) => {
       if (canvas == null) return;
       canvas.setAttribute('role', 'img');
       canvas.setAttribute('aria-label', label);

@@ -12,12 +12,12 @@ import {
   type InstanceTransform,
 } from '@/hangar/utils';
 
-const FLOOR_THICKNESS = toSceneUnits(metres(1));
-const WALL_THICKNESS = toSceneUnits(metres(1.5));
-const STRIPE_DEPTH = toSceneUnits(metres(1.6));
-const STRIPE_LIFT = toSceneUnits(metres(0.02));
-const BAR_PITCH = toSceneUnits(metres(2.4));
-const BAR_WIDTH = toSceneUnits(metres(0.7));
+const FLOOR_THICKNESS_M = metres(1);
+const WALL_THICKNESS_M = metres(1.5);
+const STRIPE_DEPTH_M = metres(1.6);
+const STRIPE_LIFT_M = metres(0.02);
+const BAR_PITCH_M = metres(2.4);
+const BAR_WIDTH_M = metres(0.7);
 
 export type DeckProps = {
   extents: DeckExtents;
@@ -30,26 +30,33 @@ export type DeckProps = {
  */
 export function Deck({ extents, materials }: DeckProps) {
   const { depth, rowWidth, rowZs, width } = extents;
+  const floorThickness = toSceneUnits(FLOOR_THICKNESS_M);
   const wallHeight = toSceneUnits(WALL_HEIGHT_M);
+  const wallThickness = toSceneUnits(WALL_THICKNESS_M);
   const stripeZOffset = toSceneUnits(metres(CAGE_SIZE_M.depth / 2 + 2));
 
-  const strips = useMemo(
-    () =>
-      rowZs.map((z): InstanceTransform => ({
-        position: [0, STRIPE_LIFT, z + stripeZOffset],
-        scale: [rowWidth, STRIPE_LIFT, STRIPE_DEPTH],
-      })),
-    [rowWidth, rowZs, stripeZOffset],
-  );
+  const strips = useMemo(() => {
+    const stripeLift = toSceneUnits(STRIPE_LIFT_M);
+    return rowZs.map((z): InstanceTransform => ({
+      position: [0, stripeLift, z + stripeZOffset],
+      scale: [rowWidth, stripeLift, toSceneUnits(STRIPE_DEPTH_M)],
+    }));
+  }, [rowWidth, rowZs, stripeZOffset]);
   const bars = useMemo(() => {
-    const barCount = Math.floor(rowWidth / BAR_PITCH);
-    const firstX = -((barCount - 1) * BAR_PITCH) / 2;
+    const barPitch = toSceneUnits(BAR_PITCH_M);
+    const stripeLift = toSceneUnits(STRIPE_LIFT_M);
+    const barCount = Math.floor(rowWidth / barPitch);
+    const firstX = -((barCount - 1) * barPitch) / 2;
     return rowZs.flatMap((z) =>
       Array.from({ length: barCount }, (_, index): InstanceTransform => ({
-        position: [firstX + index * BAR_PITCH, STRIPE_LIFT * 2, z + stripeZOffset],
+        position: [firstX + index * barPitch, stripeLift * 2, z + stripeZOffset],
         // NOTE: a bar turned 45° spans the strip's depth when it is √2 times as long.
         rotationY: Math.PI / 4,
-        scale: [STRIPE_DEPTH * Math.SQRT2, STRIPE_LIFT, BAR_WIDTH],
+        scale: [
+          toSceneUnits(STRIPE_DEPTH_M) * Math.SQRT2,
+          stripeLift,
+          toSceneUnits(BAR_WIDTH_M),
+        ],
       })),
     );
   }, [rowWidth, rowZs, stripeZOffset]);
@@ -63,15 +70,15 @@ export function Deck({ extents, materials }: DeckProps) {
         geometry={UNIT_BOX_GEOMETRY}
         material={materials.floor}
         name="deck-floor"
-        position={[0, -(FLOOR_THICKNESS / 2), 0]}
-        scale={[width, FLOOR_THICKNESS, depth]}
+        position={[0, -(floorThickness / 2), 0]}
+        scale={[width, floorThickness, depth]}
       />
       <mesh
         geometry={UNIT_BOX_GEOMETRY}
         material={materials.wall}
         name="deck-wall-back"
         position={[0, wallHeight / 2, -(depth / 2)]}
-        scale={[width, wallHeight, WALL_THICKNESS]}
+        scale={[width, wallHeight, wallThickness]}
       />
       {[-1, 1].map((side) => (
         <mesh
@@ -80,7 +87,7 @@ export function Deck({ extents, materials }: DeckProps) {
           material={materials.wall}
           name={side < 0 ? 'deck-wall-left' : 'deck-wall-right'}
           position={[(side * width) / 2, wallHeight / 2, 0]}
-          scale={[WALL_THICKNESS, wallHeight, depth]}
+          scale={[wallThickness, wallHeight, depth]}
         />
       ))}
       <instancedMesh

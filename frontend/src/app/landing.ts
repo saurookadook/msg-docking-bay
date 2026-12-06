@@ -10,8 +10,8 @@ import {
   clearHangarNotice,
   hangarGateShutReason,
   isMode,
+  isReducedMotionPreferred,
   isWebGL2Supported,
-  prefersReducedMotion,
   readHangarNotice,
   readStoredMode,
   storeHangarNotice,
@@ -39,7 +39,7 @@ export function resolveLanding({ request }: LoaderFunctionArgs): Landing | Respo
   const url = new URL(request.url);
   const shutReason = hangarGateShutReason({
     hasWebGL2: isWebGL2Supported(),
-    isReducedMotion: prefersReducedMotion(),
+    isReducedMotion: isReducedMotionPreferred(),
   });
   const viewParam = url.searchParams.get(MODE_SEARCH_PARAM);
 

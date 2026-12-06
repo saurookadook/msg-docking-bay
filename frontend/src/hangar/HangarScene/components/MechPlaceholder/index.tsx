@@ -8,6 +8,7 @@ export type MechPlaceholderProps = {
   material: Material;
   /** @description The centre of its cage's floor, in scene units. */
   position: Vector3Tuple;
+  /** @note The suit's slug, which keys its cage and names its mesh. */
   slug: string;
 };
 

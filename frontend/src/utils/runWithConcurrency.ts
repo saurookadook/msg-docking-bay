@@ -8,7 +8,7 @@ const logger = sharedLog.getLogger('runWithConcurrency');
  * @returns a promise that resolves once every started task has settled
  * @note A task that rejects (or throws) is logged at `error` and the queue goes on: its
  * failure is the task's own business, so the run never rejects because of it.
- * @throws an `Error`, as a rejection, when `limit` is not a positive integer
+ * @note A `limit` that is not a positive integer rejects the run with an `Error`.
  * @example
  * ```ts
  * const controller = new AbortController();

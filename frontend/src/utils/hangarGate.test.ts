@@ -4,8 +4,8 @@ import { stubMatchMedia, stubWebGL2 } from '@/utils/testing';
 
 import {
   hangarGateShutReason,
+  isReducedMotionPreferred,
   isWebGL2Supported,
-  prefersReducedMotion,
   subscribeToReducedMotion,
 } from './hangarGate';
 
@@ -56,18 +56,18 @@ describe('hangarGate', () => {
     );
   });
 
-  describe('prefersReducedMotion', () => {
+  describe('isReducedMotionPreferred', () => {
     it.each([true, false])('reads the media query when it matches is %s', (matches) => {
       stubMatchMedia(matches);
 
-      expect(prefersReducedMotion()).toBe(matches);
+      expect(isReducedMotionPreferred()).toBe(matches);
       expect(window.matchMedia).toHaveBeenCalledWith(
         '(prefers-reduced-motion: reduce)',
       );
     });
 
     it('is false when the browser has no matchMedia', () => {
-      expect(prefersReducedMotion()).toBe(false);
+      expect(isReducedMotionPreferred()).toBe(false);
     });
   });
 

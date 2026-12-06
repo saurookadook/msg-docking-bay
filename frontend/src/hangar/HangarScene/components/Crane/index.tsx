@@ -8,11 +8,11 @@ import {
   type DeckExtents,
 } from '@/hangar/utils';
 
-const RAIL = toSceneUnits(metres(1.2));
-const BRIDGE_DEPTH = toSceneUnits(metres(2.4));
-const HOIST_SIZE = toSceneUnits(metres(3));
-const CABLE_LENGTH = toSceneUnits(metres(6));
-const CABLE_WIDTH = toSceneUnits(metres(0.25));
+const RAIL_SIZE_M = metres(1.2);
+const BRIDGE_DEPTH_M = metres(2.4);
+const HOIST_SIZE_M = metres(3);
+const CABLE_LENGTH_M = metres(6);
+const CABLE_WIDTH_M = metres(0.25);
 
 export type CraneProps = {
   extents: DeckExtents;
@@ -25,10 +25,14 @@ export type CraneProps = {
  */
 export function Crane({ extents, material }: CraneProps) {
   const { depth, width } = extents;
+  const rail = toSceneUnits(RAIL_SIZE_M);
+  const hoistSize = toSceneUnits(HOIST_SIZE_M);
+  const cableLength = toSceneUnits(CABLE_LENGTH_M);
+  const cableWidth = toSceneUnits(CABLE_WIDTH_M);
   const railY = toSceneUnits(CRANE_RAIL_HEIGHT_M);
-  const railX = width / 2 - RAIL;
+  const railX = width / 2 - rail;
   const bridgeZ = depth / 4;
-  const hoistY = railY - RAIL / 2 - HOIST_SIZE / 2;
+  const hoistY = railY - rail / 2 - hoistSize / 2;
 
   return (
     <group name="crane">
@@ -39,29 +43,29 @@ export function Crane({ extents, material }: CraneProps) {
           material={material}
           name={side < 0 ? 'crane-rail-left' : 'crane-rail-right'}
           position={[side * railX, railY, 0]}
-          scale={[RAIL, RAIL, depth]}
+          scale={[rail, rail, depth]}
         />
       ))}
       <mesh
         geometry={UNIT_BOX_GEOMETRY}
         material={material}
         name="crane-bridge"
-        position={[0, railY + RAIL, bridgeZ]}
-        scale={[railX * 2 + RAIL, RAIL, BRIDGE_DEPTH]}
+        position={[0, railY + rail, bridgeZ]}
+        scale={[railX * 2 + rail, rail, toSceneUnits(BRIDGE_DEPTH_M)]}
       />
       <mesh
         geometry={UNIT_BOX_GEOMETRY}
         material={material}
         name="crane-hoist"
         position={[0, hoistY, bridgeZ]}
-        scale={[HOIST_SIZE, HOIST_SIZE, HOIST_SIZE]}
+        scale={[hoistSize, hoistSize, hoistSize]}
       />
       <mesh
         geometry={UNIT_BOX_GEOMETRY}
         material={material}
         name="crane-cable"
-        position={[0, hoistY - HOIST_SIZE / 2 - CABLE_LENGTH / 2, bridgeZ]}
-        scale={[CABLE_WIDTH, CABLE_LENGTH, CABLE_WIDTH]}
+        position={[0, hoistY - hoistSize / 2 - cableLength / 2, bridgeZ]}
+        scale={[cableWidth, cableLength, cableWidth]}
       />
     </group>
   );

@@ -44,6 +44,10 @@ export const CRANE_RAIL_HEIGHT_M = metres(34);
 export const CATWALK_HEIGHT_M = metres(12);
 export const SODIUM_LIGHT_HEIGHT_M = metres(30);
 
+/**
+ * @description One cage's place on the deck: its row (0 at the front) and column (0 at
+ * the left), and where its floor sits.
+ */
 export type CageSlot = {
   row: number;
   column: number;

@@ -2,6 +2,8 @@ import { useThree } from '@react-three/fiber';
 import { useLayoutEffect, useRef } from 'react';
 import { Object3D, type InstancedMesh, type Vector3Tuple } from 'three';
 
+import type { Nullable } from '@/types';
+
 const UNIT_SCALE: Vector3Tuple = [1, 1, 1];
 
 /** @description Where one instance of an instanced mesh sits, in scene units. */
@@ -20,7 +22,7 @@ export type InstanceTransform = {
  */
 export function useInstanceTransforms(
   transforms: InstanceTransform[],
-): React.RefObject<InstancedMesh | null> {
+): React.RefObject<Nullable<InstancedMesh>> {
   const meshRef = useRef<InstancedMesh>(null);
   const invalidate = useThree((state) => state.invalidate);
 

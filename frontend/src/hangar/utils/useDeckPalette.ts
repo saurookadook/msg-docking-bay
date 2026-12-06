@@ -63,8 +63,9 @@ export function readDeckPalette(): DeckPalette {
   return palette;
 }
 
-const isSamePalette = (a: DeckPalette, b: DeckPalette) =>
-  DECK_PALETTE_KEYS.every((key) => a[key].getHex() === b[key].getHex());
+function isSamePalette(a: DeckPalette, b: DeckPalette): boolean {
+  return DECK_PALETTE_KEYS.every((key) => a[key].getHex() === b[key].getHex());
+}
 
 /**
  * @description The deck's colours, read from the design tokens. Re-reads when the shift

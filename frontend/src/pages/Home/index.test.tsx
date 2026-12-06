@@ -15,8 +15,9 @@ import {
   stubShutHangarGate,
 } from '@/utils/testing';
 
-const storeMode = (mode: string) =>
+function storeMode(mode: string): void {
   localStorage.setItem(MODE_LS_KEY, JSON.stringify(mode));
+}
 
 const storedMode = () => localStorage.getItem(MODE_LS_KEY);
 

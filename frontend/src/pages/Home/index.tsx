@@ -22,9 +22,14 @@ export function Home() {
   const { appDispatch } = useAppStore();
   const mode = useMode();
 
-  const handleContextLost = useCallback(() => {
-    dropHangarMode({ dispatch: appDispatch, reason: 'context-lost' });
-  }, [appDispatch]);
+  // NOTE: kept stable: `HangarScene` listens for the context loss in a ref callback,
+  // which re-attaches its listener whenever this handler changes.
+  const handleContextLost = useCallback(
+    function handleContextLost() {
+      dropHangarMode({ dispatch: appDispatch, reason: 'context-lost' });
+    },
+    [appDispatch],
+  );
 
   if (mode === 'wiki') return <WikiHome />;
 

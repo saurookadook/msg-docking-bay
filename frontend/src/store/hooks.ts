@@ -13,10 +13,10 @@ import { ROOT_ROUTE_ID } from '@/constants';
 import type { HangarGateReason, Landing, Mode, Nullable } from '@/types';
 import {
   hangarGateShutReason,
+  isReducedMotionPreferred,
   isWebGL2Supported,
   listSearch,
   pageReload,
-  prefersReducedMotion,
   runWithConcurrency,
   sharedLog,
   storeMode,
@@ -173,6 +173,7 @@ export function resetDetailsInFlight(): void {
  * @returns each of `slugs` mapped to its state: `undefined` while it waits in the queue,
  * then `requestInProgress` while loading, an `errorMessage` once failed, or a `detail`
  * once loaded. Slugs not in `slugs` are left out.
+ * @note `slugs` are the entries' current URL slugs (the API's public key), not IDs.
  * @note The queue is keyed on the slug list as JSON, not the array, so a new array
  * with the same slugs in the same order keeps it running. Unmounting, or a new slug
  * list, aborts it: no new request starts, and those in flight finish into the store
@@ -354,7 +355,7 @@ export function useHangarGate(): { isOpen: boolean; reason?: HangarGateReason } 
   const [hasWebGL2] = useState(isWebGL2Supported);
   const isReducedMotion = useSyncExternalStore(
     subscribeToReducedMotion,
-    prefersReducedMotion,
+    isReducedMotionPreferred,
   );
 
   const reason = hangarGateShutReason({ hasWebGL2, isReducedMotion });

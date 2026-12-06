@@ -23,7 +23,7 @@ export function isWebGL2Supported(): boolean {
  * @description Whether the visitor prefers reduced motion.
  * @returns `false` when the browser has no `matchMedia` (no preference)
  */
-export function prefersReducedMotion(): boolean {
+export function isReducedMotionPreferred(): boolean {
   if (typeof window.matchMedia !== 'function') return false;
   return window.matchMedia(REDUCED_MOTION_QUERY).matches;
 }

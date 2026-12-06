@@ -92,10 +92,13 @@ function renderCatalogDetails({
  * @description Settles once every detail queue started so far has finished: its started
  * requests have settled and it will start no more.
  */
-const finishDetailQueues = () =>
-  act(() =>
-    Promise.all(vi.mocked(runWithConcurrency).mock.results.map(({ value }) => value)),
-  );
+function finishDetailQueues(): Promise<void> {
+  return act(async () => {
+    await Promise.all(
+      vi.mocked(runWithConcurrency).mock.results.map(({ value }) => value),
+    );
+  });
+}
 
 describe('store hooks', () => {
   describe('useCatalogDetails', () => {

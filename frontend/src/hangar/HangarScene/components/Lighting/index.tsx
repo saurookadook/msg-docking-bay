@@ -4,7 +4,7 @@ import type { DeckPalette } from '@/hangar/types';
 import { metres, toSceneUnits } from '@/hangar/utils';
 
 const SODIUM_INTENSITY = 6;
-const SODIUM_RANGE = toSceneUnits(metres(60));
+const SODIUM_RANGE_M = metres(60);
 
 export type LightingProps = {
   palette: Pick<DeckPalette, 'floor' | 'sky' | 'sodium'>;
@@ -27,7 +27,7 @@ export function Lighting({ palette, sodiumPositions }: LightingProps) {
         <pointLight
           color={palette.sodium}
           decay={2}
-          distance={SODIUM_RANGE}
+          distance={toSceneUnits(SODIUM_RANGE_M)}
           intensity={SODIUM_INTENSITY}
           key={`sodium-${index}`}
           name={`sodium-light-${index}`}
