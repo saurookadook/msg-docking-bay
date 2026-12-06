@@ -3,11 +3,11 @@ import { useSearchParams } from 'react-router';
 
 import { PendingPanel, SpecPlate, type Cite } from '@/components';
 import type { Nullable } from '@/types';
+import { SPEC_PARAM, type SpecSheetEntry } from '@/utils';
 
 import { MEASUREMENTS } from '../../utils/format';
 import type { SpecSheetSelection } from '../../utils/hooks';
 import { measurementItem } from '../../utils/sheetParts';
-import { SPEC_PARAM, type SpecSheetEntry } from '../../utils/specSheets';
 import { HeightLineup } from '../HeightLineup';
 import { SuitParts } from '../SuitParts';
 

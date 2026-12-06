@@ -1,7 +1,8 @@
 import type { MobileSuitSpecSheetEntity, SourceKind } from '@/api';
 import { SOURCE_KIND_LABELS } from '@/constants';
 import type { Nullable } from '@/types';
-import { slugify } from '@/utils';
+
+import { slugify } from './slugify';
 
 /** @description The `?spec=` param that picks a suit's spec sheet. */
 export const SPEC_PARAM = 'spec';

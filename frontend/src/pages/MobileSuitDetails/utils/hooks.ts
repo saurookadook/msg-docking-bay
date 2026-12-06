@@ -2,13 +2,12 @@ import { useSearchParams } from 'react-router';
 
 import type { MobileSuitSpecSheetEntity } from '@/api';
 import type { Nullable } from '@/types';
-
 import {
   selectSpecSheetIndex,
   SPEC_PARAM,
   specSheetEntries,
   type SpecSheetEntry,
-} from './specSheets';
+} from '@/utils';
 
 export type SpecSheetSelection = {
   entries: SpecSheetEntry[];

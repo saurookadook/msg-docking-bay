@@ -1,8 +1,8 @@
 import type { MobileSuitDetailEntity } from '@/api';
 import { VisualSlot, type Cite } from '@/components';
 import type { Nullable } from '@/types';
+import type { SpecSheetEntry } from '@/utils';
 
-import type { SpecSheetEntry } from '../../utils/specSheets';
 import { SheetSummary } from '../SheetSummary';
 import { SuitCredits } from '../SuitCredits';
 
