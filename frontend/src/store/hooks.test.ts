@@ -85,9 +85,14 @@ function renderCatalogDetails({
   );
 }
 
-/** @description Lets the queue's awaits and Mirage's replies run. */
-const flushPromises = () =>
-  act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+/**
+ * @description Settles once every detail queue started so far has finished: its started
+ * requests have settled and it will start no more.
+ */
+const finishDetailQueues = () =>
+  act(() =>
+    Promise.all(vi.mocked(runWithConcurrency).mock.results.map(({ value }) => value)),
+  );
 
 describe('store hooks', () => {
   describe('useCatalogDetails', () => {
@@ -178,12 +183,11 @@ describe('store hooks', () => {
       expect(detailPaths()).toEqual([detailPathFor(slug)]);
     });
 
-    it('fetches nothing for no slugs', async () => {
+    it('fetches nothing for no slugs', () => {
       server = makeMirageServer({ environment: 'test' });
       const { detailPaths } = spyOnDetailRequests();
 
       const { result } = renderCatalogDetails({ slugs: [] });
-      await flushPromises();
 
       expect(detailPaths()).toEqual([]);
       expect(result.current).toEqual({});
@@ -196,8 +200,7 @@ describe('store hooks', () => {
         const { unmount } = renderCatalogDetails({ slugs: mockQueuedSlugs });
 
         unmount();
-        await flushPromises();
-        await flushPromises();
+        await finishDetailQueues();
 
         expect(detailPaths()).toEqual(mockQueuedSlugs.slice(0, 4).map(detailPathFor));
       });
