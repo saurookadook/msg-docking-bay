@@ -47,6 +47,19 @@ describe('HangarScene', () => {
       ).not.toThrow();
     });
 
+    it('ignores a context lost after the scene left the page, as on unmount', () => {
+      const onContextLost = vi.fn();
+      const { container } = render(
+        <HangarScene cages={mockSmallHangarCages} onContextLost={onContextLost} />,
+      );
+      const canvas = getCanvas(container);
+
+      container.remove();
+      canvas.dispatchEvent(new Event('webglcontextlost'));
+
+      expect(onContextLost).not.toHaveBeenCalled();
+    });
+
     it('stops listening once unmounted', () => {
       const onContextLost = vi.fn();
       const { container, unmount } = render(

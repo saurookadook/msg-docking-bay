@@ -33,6 +33,10 @@ export function HangarScene({
     const wrapper = wrapperRef.current;
     if (wrapper == null || onContextLost == null) return;
     function handleContextLost() {
+      // NOTE: leaving the page tears the canvas down, and R3F then forces its context
+      // lost while this listener may still be attached. A scene already out of the
+      // page has lost nothing the visitor can see.
+      if (!wrapper?.isConnected) return;
       onContextLost?.();
     }
     // NOTE: `webglcontextlost` does not bubble, so the wrapper listens in the capture
