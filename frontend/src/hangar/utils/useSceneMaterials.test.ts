@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react';
-import type { Material } from 'three';
+import { Color, type Material } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { DeckPalette } from '@/hangar/types';
@@ -17,19 +17,20 @@ describe('useSceneMaterials', () => {
     const palette = readDeckPalette();
     const { result } = renderHook(() => useSceneMaterials(palette));
 
-    expect(`#${result.current.steel.color.getHexString()}`).toBe(palette.steel);
-    expect(`#${result.current.placeholder.color.getHexString()}`).toBe(
-      palette.placeholder,
+    expect(result.current.steel.color.getHex()).toBe(palette.steel.getHex());
+    expect(result.current.placeholder.color.getHex()).toBe(
+      palette.placeholder.getHex(),
     );
-    expect(`#${result.current.lamps.pending.color.getHexString()}`).toBe(
-      palette.lampPending,
+    expect(result.current.lamps.pending.color.getHex()).toBe(
+      palette.lampPending.getHex(),
     );
-    expect(`#${result.current.lamps.offline.color.getHexString()}`).toBe(
-      palette.lampOffline,
+    expect(result.current.lamps.offline.color.getHex()).toBe(
+      palette.lampOffline.getHex(),
     );
-    expect(`#${result.current.lamps['no-data'].color.getHexString()}`).toBe(
-      palette.lampNoData,
+    expect(result.current.lamps['no-data'].color.getHex()).toBe(
+      palette.lampNoData.getHex(),
     );
+    expect(result.current.steel.color).not.toBe(palette.steel);
   });
 
   it('keeps its materials while the palette is the same', () => {
@@ -50,7 +51,7 @@ describe('useSceneMaterials', () => {
     const oldMaterials = allMaterials(result.current);
     const disposeSpies = oldMaterials.map((material) => vi.spyOn(material, 'dispose'));
 
-    rerender({ palette: { ...readDeckPalette(), steel: '#ff0000' } });
+    rerender({ palette: { ...readDeckPalette(), steel: new Color('#ff0000') } });
 
     expect(result.current.steel.color.getHexString()).toBe('ff0000');
     for (const dispose of disposeSpies) expect(dispose).toHaveBeenCalledOnce();

@@ -1,4 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { Color } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 import { stubMatchMedia } from '@/utils/testing';
@@ -13,7 +14,10 @@ function stubComputedColor(color: string) {
 }
 
 const fallbackPalette = Object.fromEntries(
-  Object.entries(DECK_PALETTE_TOKENS).map(([key, { fallback }]) => [key, fallback]),
+  Object.entries(DECK_PALETTE_TOKENS).map(([key, { fallback }]) => [
+    key,
+    new Color(fallback),
+  ]),
 );
 
 describe('useDeckPalette', () => {
@@ -29,14 +33,16 @@ describe('useDeckPalette', () => {
       expect(readDeckPalette()).toEqual(fallbackPalette);
     });
 
-    it('reads each token through a probe, then removes the probe', () => {
+    it('reads each token through a probe as a three.js colour, then removes the probe', () => {
       const getComputedStyle = stubComputedColor('rgb(1, 2, 3)');
 
       const palette = readDeckPalette();
 
-      expect(Object.values(palette).every((color) => color === 'rgb(1, 2, 3)')).toBe(
-        true,
-      );
+      expect(Object.keys(palette)).toEqual(Object.keys(DECK_PALETTE_TOKENS));
+      for (const color of Object.values(palette)) {
+        expect(color).toBeInstanceOf(Color);
+        expect(color.getHex()).toBe(0x010203);
+      }
       expect(getComputedStyle).toHaveBeenCalledTimes(
         Object.keys(DECK_PALETTE_TOKENS).length,
       );
@@ -53,7 +59,7 @@ describe('useDeckPalette', () => {
 
       document.documentElement.dataset.shift = 'day';
 
-      await waitFor(() => expect(result.current.steel).toBe('rgb(4, 5, 6)'));
+      await waitFor(() => expect(result.current.steel.getHex()).toBe(0x040506));
     });
 
     it('keeps the same palette when no colour changed', async () => {
@@ -81,7 +87,7 @@ describe('useDeckPalette', () => {
       });
 
       expect(window.matchMedia).toHaveBeenCalledWith('(prefers-color-scheme: dark)');
-      expect(result.current.hazard).toBe('rgb(7, 8, 9)');
+      expect(result.current.hazard.getHex()).toBe(0x070809);
     });
   });
 

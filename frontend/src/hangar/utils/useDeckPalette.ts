@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Color } from 'three';
 
-import type { DeckPalette } from '@/hangar/types';
+import type { DeckPalette, DeckPaletteKey } from '@/hangar/types';
 
 /**
  * @description The token each palette colour reads, and the colour it falls back to when
@@ -8,7 +9,7 @@ import type { DeckPalette } from '@/hangar/types';
  * are the Night shift's values.
  */
 export const DECK_PALETTE_TOKENS: Record<
-  keyof DeckPalette,
+  DeckPaletteKey,
   { token: `--${string}`; fallback: string }
 > = {
   floor: { token: '--color-surface-sunken', fallback: '#0b0d0f' },
@@ -26,31 +27,44 @@ export const DECK_PALETTE_TOKENS: Record<
 
 const DARK_SCHEME_QUERY = '(prefers-color-scheme: dark)';
 
+// NOTE: `Object.keys` types its keys as `string`; these are the token record's own keys.
+const DECK_PALETTE_KEYS = Object.keys(DECK_PALETTE_TOKENS) as DeckPaletteKey[];
+
 /**
- * @description Reads every palette token as a computed colour. The tokens hold
- * `light-dark()` pairs, which resolve only on an element, so it reads them through the
- * `color` of a hidden probe element.
+ * @description Reads every palette token as a computed colour, parsed into a three.js
+ * colour. The tokens hold `light-dark()` pairs, which resolve only on an element, so it
+ * reads them through the `color` of a hidden probe element.
  */
 export function readDeckPalette(): DeckPalette {
   const probe = document.createElement('span');
   probe.hidden = true;
   document.body.append(probe);
-  const entries = Object.entries(DECK_PALETTE_TOKENS).map(
-    ([key, { fallback, token }]) => {
-      probe.style.color = `var(${token})`;
-      const color = getComputedStyle(probe).color;
-      const isResolved = color !== '' && !color.startsWith('var(');
-      return [key, isResolved ? color : fallback];
-    },
-  );
+  function readColor(key: DeckPaletteKey): Color {
+    const { fallback, token } = DECK_PALETTE_TOKENS[key];
+    probe.style.color = `var(${token})`;
+    const color = getComputedStyle(probe).color;
+    const isResolved = color !== '' && !color.startsWith('var(');
+    return new Color(isResolved ? color : fallback);
+  }
+  const palette: DeckPalette = {
+    floor: readColor('floor'),
+    wall: readColor('wall'),
+    steel: readColor('steel'),
+    hazard: readColor('hazard'),
+    hazardInk: readColor('hazardInk'),
+    sodium: readColor('sodium'),
+    sky: readColor('sky'),
+    placeholder: readColor('placeholder'),
+    lampPending: readColor('lampPending'),
+    lampOffline: readColor('lampOffline'),
+    lampNoData: readColor('lampNoData'),
+  };
   probe.remove();
-  return Object.fromEntries(entries) as DeckPalette;
+  return palette;
 }
 
 const isSamePalette = (a: DeckPalette, b: DeckPalette) =>
-  Object.keys(DECK_PALETTE_TOKENS).every(
-    (key) => a[key as keyof DeckPalette] === b[key as keyof DeckPalette],
-  );
+  DECK_PALETTE_KEYS.every((key) => a[key].getHex() === b[key].getHex());
 
 /**
  * @description The deck's colours, read from the design tokens. Re-reads when the shift

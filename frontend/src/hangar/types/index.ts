@@ -1,3 +1,5 @@
+import type { Color } from 'three';
+
 import type { Nullable } from '@/types';
 
 /**
@@ -20,20 +22,22 @@ export type HangarCage = {
   heightM?: number;
 };
 
+/** @description The names of the deck's colours. */
+export type DeckPaletteKey =
+  | 'floor'
+  | 'wall'
+  | 'steel'
+  | 'hazard'
+  | 'hazardInk'
+  | 'sodium'
+  | 'sky'
+  | 'placeholder'
+  | 'lampPending'
+  | 'lampOffline'
+  | 'lampNoData';
+
 /**
- * @description The deck's colours as CSS colour strings, read from the design tokens
+ * @description The deck's colours as three.js colours, parsed from the design tokens
  * (`useDeckPalette`) so the scene follows the shift.
  */
-export type DeckPalette = {
-  floor: string;
-  wall: string;
-  steel: string;
-  hazard: string;
-  hazardInk: string;
-  sodium: string;
-  sky: string;
-  placeholder: string;
-  lampPending: string;
-  lampOffline: string;
-  lampNoData: string;
-};
+export type DeckPalette = Record<DeckPaletteKey, Color>;

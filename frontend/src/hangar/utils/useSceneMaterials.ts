@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { MeshBasicMaterial, MeshStandardMaterial } from 'three';
+import { type Color, MeshBasicMaterial, MeshStandardMaterial } from 'three';
 
 import type { CageLampStatus, DeckPalette } from '@/hangar/types';
 
@@ -15,7 +15,7 @@ export type SceneMaterials = {
 };
 
 /** @description An unlit lamp colour, so the bulb reads as glowing in any light. */
-const lamp = (color: string) => new MeshBasicMaterial({ color, toneMapped: false });
+const lamp = (color: Color) => new MeshBasicMaterial({ color, toneMapped: false });
 
 /**
  * @description Builds the deck's materials from the palette, once per palette, and

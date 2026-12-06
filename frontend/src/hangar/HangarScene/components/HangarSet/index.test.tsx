@@ -104,7 +104,7 @@ describe('HangarSet', () => {
       const sodiumLights = findByNamePrefix(scene, 'sodium-light-') as PointLight[];
 
       expect(sodiumLights).toHaveLength(8);
-      expect(`#${sodiumLights[0].color.getHexString()}`).toBe(palette.sodium);
+      expect(sodiumLights[0].color.getHex()).toBe(palette.sodium.getHex());
       expect(getObject<HemisphereLight>(scene, 'hemisphere-light').isLight).toBe(true);
       expect(getObject(scene, 'ambient-light')).toBeDefined();
     });
@@ -154,13 +154,13 @@ describe('HangarSet', () => {
       const lampState = (lamp: Mesh) => [
         lamp.name,
         lamp.userData.status,
-        `#${(lamp.material as MeshBasicMaterial).color.getHexString()}`,
+        (lamp.material as MeshBasicMaterial).color.getHex(),
       ];
 
       expect(lamps.map(lampState)).toEqual([
-        ['cage-lamp-msm-07-zgok', 'pending', palette.lampPending],
-        ['cage-lamp-ms-09-dom', 'offline', palette.lampOffline],
-        ['cage-lamp-rgm-79-gm', 'no-data', palette.lampNoData],
+        ['cage-lamp-msm-07-zgok', 'pending', palette.lampPending.getHex()],
+        ['cage-lamp-ms-09-dom', 'offline', palette.lampOffline.getHex()],
+        ['cage-lamp-rgm-79-gm', 'no-data', palette.lampNoData.getHex()],
       ]);
     });
 
