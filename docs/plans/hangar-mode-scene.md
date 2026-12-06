@@ -179,7 +179,7 @@ Run in `frontend/` (moon is not on PATH):
   right lamp states; tab into the cage list; leave and return to `/` several times with no GPU
   memory growth; frame rate on the 24-cage deck.
 
-## As built (2026-12-05)
+## As built (2026-12-05, review fixes 2026-12-06)
 
 ### Decisions added during the build
 
@@ -192,10 +192,12 @@ The user settled these after the plan was approved:
 - **A mode switch reloads the page.** An allowed toggle stores the mode and calls
   `pageReload.reload()`, so three.js never stays in memory during a wiki visit.
 - **A drop forced by the gate carries its reason across the reload** in sessionStorage
-  (`HANGAR_NOTICE_SS_KEY = 'msgdb.hangarNotice'`); `Root` reads it after the reload, opens the
-  Toast and clears it. `HANGAR_GATE_MESSAGES` gained a `'context-lost'` reason.
-- **`?view=` on landing does not reload:** it is stored (subject to the gate), removed with a
-  `replace` navigation, and rendered directly.
+  (`HANGAR_NOTICE_SS_KEY = 'msgdb.hangarNotice'`); the next load's root loader reads it,
+  clears it and hands it to `Root`, which opens the Toast. `HANGAR_GATE_MESSAGES` gained a
+  `'context-lost'` reason.
+- **`?view=` on landing does not reload the page:** the root loader stores it (subject to the
+  gate) and redirects (`replace`) to the same URL without `view`. A refused `?view=hangar`
+  stores wiki and leaves its reason as the notice, so the redirected load shows the Toast.
 - **Chunks:** three.js and the React Three packages get their own chunks
   (`build.rolldownOptions.output.codeSplitting.groups`, since Vite 8 runs on rolldown), and
   `chunkSizeWarningLimit` rises to 800 kB because three.js alone is 747 kB with no smaller
@@ -205,67 +207,221 @@ The user settled these after the plan was approved:
 
 - **Steps 1 and 2** (the docs) were written in the coordinating session, not a subagent.
 - **Baseline:** main JS was 421 kB at the base commit, not the 419 kB F4 recorded; the
-  dependency bumps on `main` account for it. After F7 it is **429.7 kB** (132.3 kB gzip). The
-  extra 8.4 kB is the Toast, gate, mode toggle and hooks, which the main bundle now uses. Main
-  imports no three.js.
+  dependency bumps on `main` account for it. After F7 and its review fixes it is **430.6 kB**
+  (132.8 kB gzip). The extra 9.6 kB is the Toast, gate, mode toggle, landing loader and
+  hooks, which the main bundle now uses. Main imports no three.js.
 - **Mode preference:** the slice change broke `ShiftToggle`'s test fixture, which was updated.
   `setupTests` needed no new cleanup for `localStorage`; it gained `sessionStorage.clear()`,
-  `vi.unstubAllGlobals()` and a default `stubWebGL2(false)` (so jsdom does not print
-  "Not implemented: getContext" in every test).
+  `vi.unstubAllGlobals()`, a default `stubWebGL2(false)` (so jsdom does not print
+  "Not implemented: getContext" in every test) and `resetDetailsInFlight()`.
+- **Landing in the root loader, not after mount** (replaces Decision 2's `hydrateMode` read
+  and the "Gate vs hydrate ordering" risk). `resolveLanding` (`src/app/landing.ts`) is the root
+  route's `loader`: it reads `?view`, the stored mode, the stored notice and the gate before
+  anything renders, and returns a `Landing` (`{ mode, notice }`) or the `?view` redirect.
+  `shouldRevalidate` is always false, so it runs once per page load, and `RootPending` is the
+  route's `HydrateFallback`. The slice's `mode` is `Nullable<Mode>` (initial `null`);
+  `hydrateMode` takes the landing's mode and dispatches it after mount without touching
+  storage. `useMode()` returns the store's mode ?? the landing's ?? `'wiki'` (the last for
+  stories with no root loader), so a hangar landing never renders the wiki panel for a frame.
+  The first build read storage in a `useState` initializer and stripped `?view` from a layout
+  effect, which broke REACT-14 and REACT-26.
+- **Mirage keeps the native `Response`:** Mirage's fetch polyfill swaps the global `Response`
+  for one with no `body`, so React Router took the loader's redirect for plain data.
+  `makeMirageServer` restores the native class after `createServer`.
 - **Gate:** `HangarGateReason` is derived from `HANGAR_GATE_MESSAGES` (constants plus a derived
   type, like `MODES`/`Mode`). Reduced motion is read through `useSyncExternalStore` with a
-  separate `subscribeToReducedMotion`. Test stubs live in `utils/testing/browserStubs.ts`.
+  separate `subscribeToReducedMotion`; the predicate is `isReducedMotionPreferred`. Test stubs
+  live in `utils/testing/browserStubs.ts`, with `spyOnPageReload`, `stubOpenHangarGate` and
+  `stubShutHangarGate` shared by the Root and Home tests.
 - **Toast:** the `role="status"` region is always mounted and only its contents change, so
   screen readers announce the message; caller `className` and attributes land on the inner
   box. No Escape-to-dismiss (it never takes focus). `TOAST_AUTO_DISMISS_MS = 8000` in
-  constants.
-- **Capped queue:** the cap of 4 holds across slug-list changes. The hook tracks its in-flight
-  requests in a ref, and a new queue waits on them first. It checks the store just before each
-  request (`useEffectEvent`, the repo's first use). `runWithConcurrency` logs a task that
-  rejects and rejects an invalid `limit`.
+  constants. **Kept beyond the plan (user's choice):** an `info` tone with a "Notice"
+  `standby` lamp beside the `warning` tone's "Warning" `alert` lamp, though no caller passes
+  `info`, and a `HazardStripe` across the top of a `warning` toast. Decision 5 asks the props
+  to mirror a library toast's, which has tones, and F10 replaces the stand-in whole, so
+  trimming it now would buy nothing (rationale
+  recorded here; the user chose to keep it).
+- **Capped queue:** the cap of 4 holds across slug-list changes and remounts. The in-flight
+  requests live in a module-scope map (`detailsInFlight` in `store/hooks.ts`), keyed by slug,
+  beside the global store the details land in; a new queue, in this mount or a later one, gives
+  them the first slots. `setupTests` clears it after each test (`resetDetailsInFlight()`).
+  The queue is keyed on `JSON.stringify(slugs)`, checks the store just before each request
+  (`useEffectEvent`, the repo's first use) and always runs `CATALOG_DETAILS_LIMIT` (the unused
+  `limit` option went). `runWithConcurrency` logs a task that rejects and rejects an invalid
+  `limit`; both log sites normalize an unknown error first (LOG-12).
 - **Scene kit:** the canvas contents are a separate `HangarSet`, because the test renderer
-  cannot render `<Canvas>`. Tests that use it set `IS_REACT_ACT_ENVIRONMENT`, and fiber's CJS
-  build prints a `THREE_CJS_DEPRECATED` warning to stderr; tests pass. `<Canvas>` in jsdom
-  needs `stubResizeObserver()`. A `ready` cage shows no lamp. OrbitControls pan is off. Shared
-  materials are built per palette and disposed in an effect cleanup; shared geometry lives at
-  module scope.
+  cannot render `<Canvas>`. Tests that use it set `IS_REACT_ACT_ENVIRONMENT`, and
+  `@react-three/test-renderer`'s CJS build prints a `THREE_CJS_DEPRECATED` warning to stderr;
+  tests pass. `<Canvas>` in jsdom needs `stubResizeObserver()`. Shared materials are built per
+  palette and disposed in an effect cleanup (`listSceneMaterials`); shared geometry lives at
+  module scope. Lengths are branded `Metres` and `SceneUnits` (`metres()`, `sceneUnits()`,
+  `toSceneUnits()`), so a metre value cannot be passed where scene units are wanted; size
+  constants carry `_M` and convert at the point of use. `HangarCage` is a discriminated union:
+  a `ready` cage always carries `heightM` and shows a box, never a lamp. The deck is sized once
+  (`deckExtents`) and the slots, lights and `deckCameraLayout` are laid out from it.
+- **Camera (Decision 10):** drei's `OrbitControls` with no damping, pan off and the polar angle
+  capped at 0.45π, **plus zoom limits the plan did not ask for**: no closer than 20 m, no
+  farther than 1.6× the start distance, and the camera's far plane at 4× that maximum. Kept
+  (user's choice; rationale recorded here): the clamps keep the camera out of the cages and
+  the whole deck inside the far plane, which is derived from the maximum.
+- **Palette (Decision 12):** `useDeckPalette()` holds three.js `Color`s parsed from the
+  tokens, and re-reads on a `data-shift` or OS colour scheme change (`rereadPalette`). It runs
+  outside `<Canvas>`, so it cannot `invalidate()`; `HangarSet` calls `invalidate()` in an effect
+  whenever the palette changes.
+- **Accessibility (Decision 13):** `role="img"` and the `aria-label` sit on the `<canvas>`
+  itself, set through a callback ref, because R3F puts `Canvas`'s HTML props on its wrapper
+  `div`. `HangarScene` takes a `label` prop (and omits `role` and `aria-label` from its HTML
+  props). The `figcaption` holds only the `<ol>`, so the cage count is announced once.
+- **Context loss:** `onContextLost` is required on `HangarScene` and `HangarDeck`. A ref
+  callback attaches the capture-phase `webglcontextlost` listener in the commit that mounts the
+  scene, so no early loss is missed; it ignores a loss once the wrapper has left the page.
 - **Token mapping:** floor `surface-sunken`, walls `surface`, steel `border-strong`,
   hazard/sodium `accent`, sky `surface-raised`, placeholders `hologram`, lamps `readout-alt` /
   `danger` / `text-muted`. The Night shift deck is dim, because the floor token is near black.
 - **Hangar deck:** full-bleed uses `100cqi` with `#app-shell` as an inline-size container,
   because `100vw` includes the scrollbar. Loading uses `StatusLamp busy`, as the list pages do,
   not `PendingPanel`. The deck shows the shared suits list only when it holds the deck's own
-  query (`limit=24`), so the roster's page never fills the cages. Heights come from
-  `spec_sheets[0]`, the sheet the dossier shows by default. The 26-suit Mirage fixtures are in
+  query (`limit=24`), so the roster's page never fills the cages. Heights come from the sheet
+  the dossier shows by default, through `selectSpecSheet` (`src/utils/specSheets.ts`). The
+  caller's `className` and attributes reach the figure and both fallbacks, and the figure's
+  `id="hangar-deck"` cannot be overridden. The 26-suit Mirage fixtures are in
   `__mocks__/hangarDeckMocks.ts`.
-- **Mode switch:** the logic lives in `useHangarMode()` (`store/hooks.ts`), called once from
-  `Root`. The landing mode is worked out in a `useState` initializer and applied in a layout
-  effect, so the wiki panel never flashes. The sessionStorage notice is read in the
-  initializer and cleared in the effect, not "taken" in one step, because
-  `react/set-state-in-effect` forbids the alternative. The gate shutting mid-visit drops and
-  reloads on any route, not only `/`. The hangar view on `/` is a `<section>` with a visually
-  hidden h2 (REACT-9). `ModeToggle` copies `ShiftToggle`'s breaker styles instead of sharing
-  a class.
+- **Mode switch:** the logic lives in `useHangarMode({ landing })` (`store/hooks.ts`), called
+  once from `Root` with the loader's data. The gate shutting mid-visit drops and reloads on any
+  route, not only `/`. The hangar view on `/` is a `<section>` with a visually hidden h2
+  (REACT-9). `ModeToggle` and `ShiftToggle` are thin wrappers over one `SegmentedToggle`
+  (shared markup and breaker styles).
+- **Shared storage helpers:** `src/utils/storedValue.ts` (`readStoredValue`, `storeValue`,
+  `clearStoredValue`) does the guarded JSON read and write for `modeStorage`, `shiftStorage` and
+  `hangarNotice`.
+- **Spec sheet helpers moved:** `specSheets.ts` left `pages/MobileSuitDetails/utils/` for
+  `src/utils/`, with a new `selectSpecSheet`, because a page's helpers cannot be imported from
+  outside the page (REACT-1) and the hangar needs the dossier's default sheet.
 - **Extra commit:** `fix(frontend): ignore the context loss when the hangar scene unmounts`.
   R3F forces the context lost while tearing the canvas down, so every navigation away from
   the deck reloaded with the "lost" toast. The browser walk found it.
 
+### Review fixes (2026-12-05/06)
+
+From `reviews/comprehensive-review-main-32529a0c/report.md`, one commit per concern.
+
+#### Store and landing
+
+- `fix(frontend): keep the detail queue's cap across remounts` (`271b3a9`): the in-flight map
+  moved from a per-mount ref to module scope (`detailsInFlight`), so leaving and returning to
+  `/` mid-queue can no longer run 8 at once (Spec HIGH 3).
+- `refactor(frontend): key the detail queue on its slug list as JSON` (`b5816d5`): replaced the
+  space-joined slug string and its empty-list special case.
+- `refactor(frontend): drop the unused detail queue limit option` (`31862b2`): only tests
+  passed it; the queue's defensive `.catch` stays, covered by a partial module mock, which is
+  why `setupTests` imports the store lazily.
+- `fix(frontend): normalize queue errors before logging` (`d49d95f`): both catch sites wrap a
+  non-`Error` before `logger.error` (LOG-12).
+- `test(frontend): wait on the detail queue instead of sleeping` (`f6765b6`): the
+  `setTimeout(0)` helper went; tests await the queue's own promises (TEST-16).
+- `fix(frontend): keep the native response under mirage` (`f0a1702`): without it the root
+  loader's `?view` redirect never happened under Mirage, in tests or on the mock dev server.
+- `fix(frontend): resolve the hangar landing in the root loader` (`5f5c8a4`): `resolveLanding`,
+  `shouldRevalidate` false, `HydrateFallback`, a nullable `mode` and `useMode()`, replacing the
+  render-time storage reads and the layout-effect `setSearchParams` (REACT-14, REACT-26).
+
+#### Hangar scene
+
+- `fix(frontend): keep the hangar deck's props in every state` (`bdcd09c`): the loading and
+  error fallbacks dropped the caller's props, and a caller's `id` could replace `hangar-deck`
+  (REACT-4).
+- `fix(frontend): announce the hangar cage count once` (`5cb0059`): the figcaption's summary
+  paragraph repeated the canvas label.
+- `fix(frontend): put the hangar's role on its canvas` (`2d26a2c`): Decision 13 as planned,
+  through a callback ref and a `label` prop.
+- `refactor(frontend): hold the deck palette as three.js colours` (`5cfe48f`): the palette
+  parsed nothing; strings passed an `as` cast unchecked.
+- `fix(frontend): redraw the deck when its palette changes` (`4e3b04f`): an explicit
+  `invalidate()` in `HangarSet`, instead of relying on R3F invalidating on prop commits.
+- `refactor(frontend): make a ready cage carry its height` (`ab0ac68`): the discriminated union
+  removed a dead `ready`-without-height branch.
+- `refactor(frontend): type metres and scene units apart` (`4028279`): branded `Metres` and
+  `SceneUnits`, with type tests.
+- `refactor(frontend): drop the hangar's unused options` (`76c7ba7`): `onContextLost` required,
+  `CageSlot.index` gone, the listener attached by a ref callback.
+- `refactor(frontend): name the hangar helpers' arguments` (`aaf8815`): named-argument objects
+  for `beam` and the fixture and test helpers (TS-19).
+- `refactor(frontend): follow the naming and typing rules in the hangar` (`3f52893`): `_M` size
+  constants, `isReducedMotionPreferred`, `@note`s on slugs, `Nullable`, `function` helpers, a
+  `NOTE:` on why `handleContextLost` stays in `useCallback`.
+- `refactor(frontend): tidy the hangar's fixtures and names` (`6e606ca`): one quirk map for
+  the deck fixtures, `createSuitHeightMock`, `selectMobileSuitDetails` in the store,
+  `selectSpecSheet`, `DeckCameraLayout`, `CageMarkerProps`, `rereadPalette`, `postX`/`postZ`,
+  and the deck sized once.
+
+#### Shared components
+
+- `refactor(frontend): share one segmented toggle for shift and view` (`eee7339`):
+  `SegmentedToggle` (with story and tests) replaced two copies of the breaker markup and CSS.
+- `refactor(frontend): share the guarded storage reads and writes` (`3207647`):
+  `storedValue.ts` replaced three copies of the read, guard and write.
+- `chore(frontend): move the spec sheet helpers to utils` (`6ca2d7c`): the move alone (GIT-4),
+  so the hangar can use them (REACT-1).
+
+#### LOW findings and test infrastructure
+
+- `style(frontend): order mixed type and value imports` (`2cec015`): inline types last
+  (TS-15).
+- `test(frontend): follow the test naming and helper conventions` (`e9fda08`): `when …` state
+  blocks, `mock*`/`create*Mock` fixture names, `getCanvas` in `dom-element-getters`, the shared
+  gate stubs and reload spy, role queries in the Root tests.
+- `test(frontend): stub webgl2 before any test file builds a router` (`5c5480e`): `App` builds
+  its router at import, which runs the root loader's WebGL2 probe before any `beforeEach`, so
+  `setupTests` also stubs it at module level.
+- `test(frontend): wait for the bay notice to go after a mid-visit drop` (`8f362f4`): the
+  reload spy fires before React commits, so waiting on it alone raced the notice's removal.
+
+**Kept, not changed (user's choice):** the Toast's `info` tone and hazard stripe (Spec
+MEDIUM 1) and the camera's zoom limits (Spec MEDIUM 3); reasons under Departures above.
+
+**Left as is:** Standards LOW 1–3 are history findings: `bc82948` and `4f23cf8` mix a file
+move with import edits instead of a separate `chore` commit (GIT-4), and `6a3f8c6` uses scope
+`frontend` where dependency additions take `deps` (cc-3). The squash merge replaces those
+commits, so they resolve themselves.
+
+**Follow-ups outside this PR:**
+
+- `src/main.tsx:26-27` logs the start-up failure's unknown `error` without normalizing it
+  (LOG-12), and `src/pages/HealthCheck/index.tsx:25-26` logs `reason` raw, with no
+  `[location] :` prefix on the message (LOG-12, LOG-5). Both predate F7.
+- `@react-three/test-renderer`'s CJS build triggers three's `THREE_CJS_DEPRECATED` warning in
+  every scene test file; it goes when the renderer ships ESM or the tests load three's ESM.
+
 ### Verification as built
+
+Run in `frontend/` at `8f362f4`:
 
 - `pnpm format:check`, `pnpm exec oxlint --type-aware --deny-warnings`, `pnpm typecheck`:
   clean.
-- `pnpm test:cov`: 82 files, 602 tests pass, 99.81% statements. Every new file is fully
-  covered; the remaining gaps are older code.
-- `pnpm build`: no warnings. `index` 429.71 kB, `hangar` 10.32 kB, `react-three` 190.50 kB,
-  `three` 747.19 kB.
-- `pnpm build-storybook`: builds. Its ">500 kB" warning predates F7 (the `iframe` chunk);
-  F7 adds a ~956 kB story chunk carrying three.js under the same warning.
+- `pnpm test:cov`: 85 files, 638 tests pass. Statements 99.81% (1612/1615), branches 99.23%
+  (652/657), functions 99.83% (619/620), lines 99.86% (1497/1499). Every new file is fully
+  covered; the gaps are older code: `pages/HealthCheck/index.tsx:26`, `store/hooks.ts:48`
+  (`useAppStore` outside its provider), and branches in `store/health/actions.ts:49` and
+  `utils/safeFetch.ts:69-82`. stderr carries 7 `THREE_CJS_DEPRECATED` warnings.
+- `pnpm build`: no warnings under the 800 kB `chunkSizeWarningLimit`. `index` 430.56 kB
+  (132.79 kB gzip), `hangar` 11.05 kB, `react-three` 190.49 kB, `three` 747.19 kB.
+- `pnpm build-storybook`: builds, with the ">500 kB" warning that predates F7 (Storybook's own
+  `iframe` chunk, 1.43 MB). F7 adds a second chunk over the limit: the `HangarScene` story
+  chunk (956 kB), which carries three.js. The app's chunk split and limit are `vite build`
+  settings that the Storybook build doesn't share.
+- `pnpm dlx markdownlint-cli2 docs/plans/hangar-mode-scene.md` from the repo root (MD013 at 100,
+  tables and code exempt): 0 issues.
 - Browser walk (`MOCK_API=true`; the dev server also needs `APP_DOMAIN` and
   `PROXY_HTTPS_PORT` set):
   - both toggle directions reload into the right mode, and the mode survives a reload;
   - `?view=hangar` is stored and cleared without a reload;
   - other routes show the bay notice;
   - the palette follows Day and Night;
-  - a forced context loss reloads into wiki with the Toast.
+  - a refused hangar shows the Toast with its reason;
+  - a forced context loss reloads into wiki with the Toast, and a forced WebGL context loss
+    was checked in Storybook too;
+  - in Storybook, tabbing reaches the cage list and its links.
 - **Not checked in a browser:** reduced-motion emulation (covered by jsdom tests), the frame
-  rate on the 24-cage deck, and GPU memory across navigations.
+  rate on the 24-cage deck, GPU memory across navigations, and cages filling 4 at a time with
+  their lamp states (covered by jsdom tests of the queue and `HangarDeck`).
