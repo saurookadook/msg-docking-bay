@@ -1,7 +1,8 @@
 import { SHIFT_LS_KEY, SHIFTS } from '@/constants';
 import type { Shift } from '@/types';
+
 import { sharedLog } from './logger';
-import { safeParseJSON } from './safeParseJSON';
+import { readStoredValue, storeValue } from './storedValue';
 
 const logger = sharedLog.getLogger('shiftStorage');
 
@@ -16,12 +17,12 @@ function isShift(value: unknown): value is Shift {
  * or `localStorage` throws (storage disabled)
  */
 export function readStoredShift(): Shift {
-  try {
-    const storedShift = safeParseJSON(localStorage.getItem(SHIFT_LS_KEY) ?? '');
-    return isShift(storedShift) ? storedShift : 'auto';
-  } catch {
-    return 'auto';
-  }
+  return readStoredValue({
+    fallback: 'auto',
+    isValue: isShift,
+    key: SHIFT_LS_KEY,
+    storage: 'localStorage',
+  });
 }
 
 /**
@@ -30,12 +31,13 @@ export function readStoredShift(): Shift {
  * still applies for this visit.
  */
 export function storeShift(shift: Shift): void {
-  try {
-    localStorage.setItem(SHIFT_LS_KEY, JSON.stringify(shift));
-  } catch (error) {
-    const err = error instanceof Error ? error : new Error(String(error));
-    logger.error('[storeShift] : Could not store the shift', shift, err);
-  }
+  storeValue({
+    key: SHIFT_LS_KEY,
+    logger,
+    logLabel: '[storeShift] : Could not store the shift',
+    storage: 'localStorage',
+    value: shift,
+  });
 }
 
 /**

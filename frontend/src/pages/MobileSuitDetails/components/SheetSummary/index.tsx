@@ -7,8 +7,8 @@ import {
   type SpecPlateItem,
 } from '@/components';
 import type { Nullable } from '@/types';
+import { lineupHeight, type SpecSheetEntry } from '@/utils';
 
-import { lineupHeight } from '../../utils/lineup';
 import {
   MATERIAL_USE_LABELS,
   MATERIAL_USES,
@@ -18,7 +18,6 @@ import {
   powerplantItems,
   type PartItem,
 } from '../../utils/sheetParts';
-import type { SpecSheetEntry } from '../../utils/specSheets';
 
 import './styles.css';
 

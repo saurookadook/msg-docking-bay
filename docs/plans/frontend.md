@@ -141,6 +141,13 @@ Each lists the wiki's sections; ✅ = data available now, ⏳ = shown as an empt
   handled by unmount — fits REACT-22). Loaded only via `React.lazy` so wiki mode ships no 3D code.
 - **Entry gate:** WebGL2 check + `prefers-reduced-motion` → falls back to wiki mode with a toast
   ("Hangar lights offline").
+  _Amended 2026-12-05 (F7):_ a shut gate **refuses** hangar mode wherever it is asked for (the
+  toggle, the stored preference, `?view=`, or mid-visit when reduced motion turns on): nothing
+  hangar is stored, the mode is `wiki`, and a stand-in `Toast` gives the reason. Until F8/F9,
+  only `/` has a hangar view; other routes show the wiki page under a "Hangar view for this
+  bay is offline" notice. `?view=` is stored as the preference, then removed from the URL.
+  _As built (F7):_ a mode switch reloads the page, and a drop forced by the gate carries its
+  reason across the reload in sessionStorage.
 - **Scene kit** (`src/hangar/`): deck floor/walls with hazard decals, instanced cages and catwalks,
   overhead crane on a rail, sodium point lights + baked-feel ambient, volumetric-ish beams via cheap
   cone sprites, rotating beacons, floating dust. Postprocessing bloom for holograms (optional, behind
@@ -153,12 +160,12 @@ Each lists the wiki's sections; ✅ = data available now, ⏳ = shown as an empt
 - **Hologram panel** beside the cage: the `VisualSlot` image (later), model number, top stats, pilot
   cards — rendered as an HTML overlay (drei `Html`) so text stays crisp and selectable.
 - **Navigation:**
-  + Home deck = rows of cages for the current page of suits; continuity = which deck/bay.
-  + Search terminal on a console; picking a result **flies the camera along the crane rail** to that
+  - Home deck = rows of cages for the current page of suits; continuity = which deck/bay.
+  - Search terminal on a console; picking a result **flies the camera along the crane rail** to that
   cage (or loads the cage on demand).
-  + Suit detail = close-up orbit of that cage; Personnel/Organizations/Works pages =
+  - Suit detail = close-up orbit of that cage; Personnel/Organizations/Works pages =
   in-world terminal screens on the catwalk showing the same wiki content.
-  + **Launch sequence** ("Sortie"): mech walks to the catapult, Condition Red lights,
+  - **Launch sequence** ("Sortie"): mech walks to the catapult, Condition Red lights,
   catapult fires, then navigates to a random suit. `[Pilot name], launching!` uses the suit's
   first pilot from data.
 - **Performance:** instancing, one draw-call-light material set, `frameloop="demand"` when idle, DPR
@@ -211,13 +218,17 @@ Frontend:
 - [ ] **F5** `feat(frontend): add the deck search terminal` — `Ctrl/⌘+K` overlay + `/search` page
   and the status bar's key hint (needs BE-1).
 - [ ] **F6** `feat(frontend): add compare and random sortie`.
-- [ ] **F7** `feat(frontend): add hangar mode scene` — lazy R3F chunk, WebGL gate, mode toggle
+- [x] **F7** `feat(frontend): add hangar mode scene` — lazy R3F chunk, WebGL gate, mode toggle
   (`mode` in the `preferences` store slice F1 adds),
   deck/cage/crane/lighting, placeholder mech boxes.
+  Plan: [`hangar-mode-scene.md`](hangar-mode-scene.md).
 - [ ] **F8** `feat(frontend): generate mechs for hangar cages` — procedural mech + hologram panels;
   suit detail in 3D.
 - [ ] **F9** `feat(frontend): navigate the hangar` — crane fly-to from search, decks per continuity,
   in-world terminals for other pages, launch sequence.
+
+- [ ] **F10** `refactor(frontend): adopt a component library` — research a React component
+  library, install it, and move the existing components (and F7's stand-in `Toast`) onto it.
 
 F1–F6 deliver a complete wiki mode; F7–F9 layer hangar mode on top without changing routes or store.
 

@@ -15,6 +15,10 @@ export type MirageRouteOverrides = (server: Server) => void;
  * with its fixture. Tests and Storybook share it.
  * @note Call `server.shutdown()` when finished. In the `test` environment an unhandled
  * request throws; in `development` (Storybook) it passes through to the network.
+ * @note It keeps the native global `Response`, which Mirage's fetch polyfill replaces
+ * with one that has no `body`: React Router reads a `Response` without one as loader
+ * data, so the root loader's redirect (`resolveLanding`) would never happen. Mirage's
+ * `fetch` builds its responses from its own class, so it is unaffected.
  * @example
  * ```ts
  * const server = makeMirageServer({
@@ -32,7 +36,8 @@ export function makeMirageServer({
   environment?: 'development' | 'test';
   overrides?: MirageRouteOverrides;
 } = {}): Server {
-  return createServer({
+  const nativeResponse = globalThis.Response;
+  const server = createServer({
     environment,
     routes() {
       this.urlPrefix = BASE_API_URL;
@@ -50,4 +55,6 @@ export function makeMirageServer({
       }
     },
   });
+  globalThis.Response = nativeResponse;
+  return server;
 }

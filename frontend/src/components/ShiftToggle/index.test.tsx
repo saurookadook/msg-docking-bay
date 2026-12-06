@@ -10,7 +10,12 @@ import { ShiftToggle } from '.';
 
 function renderShiftToggle(shift: Shift = 'auto') {
   return render(
-    <AppStoreProvider initialState={{ ...initialAppState, preferences: { shift } }}>
+    <AppStoreProvider
+      initialState={{
+        ...initialAppState,
+        preferences: { ...initialAppState.preferences, shift },
+      }}
+    >
       <ShiftToggle />
     </AppStoreProvider>,
   );

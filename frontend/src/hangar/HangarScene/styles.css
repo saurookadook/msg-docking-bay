@@ -1,0 +1,5 @@
+.hangar-scene {
+    background: var(--color-surface-sunken);
+    block-size: 100%;
+    inline-size: 100%;
+}

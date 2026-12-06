@@ -2,6 +2,9 @@
 App shell
 ****************************************************************/
 #app-shell {
+    /* NOTE: a query container, so a full-bleed child (the hangar deck) can measure the
+    shell's width in `cqi`, which unlike `vw` leaves out the scrollbar. */
+    container-type: inline-size;
     display: flex;
     flex-direction: column;
     min-block-size: 100vh;

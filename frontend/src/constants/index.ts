@@ -50,6 +50,45 @@ export const SHIFT_LS_KEY = 'msgdb.shift';
  */
 export const SHIFTS = ['auto', 'day', 'night'] as const;
 
+/** @description The `localStorage` key holding the chosen mode, as a JSON string. */
+export const MODE_LS_KEY = 'msgdb.mode';
+
+/**
+ * @description Every mode the deck can show: `wiki` is the page view and `hangar` the
+ * three.js scene.
+ */
+export const MODES = ['wiki', 'hangar'] as const;
+
+/**
+ * @description The search param that picks the mode on landing (`?view=hangar` or
+ * `?view=wiki`). The root loader stores the mode it asks for, then removes the param.
+ */
+export const MODE_SEARCH_PARAM = 'view';
+
+/**
+ * @description The root route's id, so a page under it can read the landing its loader
+ * resolved (`useRouteLoaderData`).
+ */
+export const ROOT_ROUTE_ID = 'root';
+
+/**
+ * @description The `sessionStorage` key holding why the hangar was shut, as a JSON
+ * string, so the next load can show the reason: the page that reloads into wiki mode
+ * after a mid-visit drop, or the redirect that removes a refused `?view=hangar`.
+ */
+export const HANGAR_NOTICE_SS_KEY = 'msgdb.hangarNotice';
+
+/**
+ * @description Why the hangar is shut, keyed by reason, with the sentence the Toast
+ * shows a visitor who asked for it, or who was dropped back to wiki mode.
+ * @note Its keys are the `HangarGateReason`s; adding one here adds a reason.
+ */
+export const HANGAR_GATE_MESSAGES = {
+  'context-lost': 'Hangar lights offline — the browser lost the hangar view.',
+  'no-webgl2': 'Hangar lights offline — this browser has no WebGL2.',
+  'reduced-motion': 'Hangar lights offline — reduced motion is on.',
+} as const satisfies Record<string, string>;
+
 /**
  * @description Every catalog entity kind with its own pages, in deck (nav) order, with
  * what each part of the app needs to know about it.
@@ -156,6 +195,9 @@ export const WORK_TYPE_OPTIONS = Object.entries(WORK_TYPE_LABELS).map(
 /** @description How long the roster search waits after the last keystroke to search. */
 export const SEARCH_DEBOUNCE_MS = 300;
 
+/** @description How long a `Toast` stays up before it dismisses itself. */
+export const TOAST_AUTO_DISMISS_MS = 8000;
+
 /** @description The name each kind of source is credited by. */
 export const SOURCE_KIND_LABELS = {
   fandom_page: 'Gundam Wiki',
@@ -163,3 +205,13 @@ export const SOURCE_KIND_LABELS = {
   wikipedia_en_page: 'Wikipedia (EN)',
   wikipedia_ja_page: 'Wikipedia (JA)',
 } as const satisfies Record<SourceKind, string>;
+
+/**
+ * @description The original blueprint silhouette of a generic mech frame, drawn on a
+ * 60 × 100 grid with its feet at y = 94 and its head at y = 6.
+ */
+export const BLUEPRINT_PATH =
+  'M24 6h12l2 8h-16zM18 16h24l4 22-6 4v14h-20v-14l-6-4zM8 18h8l-2 26h-6zM44 18h8l0 26h-6zM20 58h8l-1 36h-9zM32 58h8l1 36h-9z';
+
+/** @description The silhouette's grid, and the rows its head and feet sit on. */
+export const BLUEPRINT_GRID = { feetY: 94, headY: 6, height: 100, width: 60 } as const;

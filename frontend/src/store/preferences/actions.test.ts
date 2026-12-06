@@ -1,11 +1,66 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { SHIFT_LS_KEY } from '@/constants';
-import { SET_SHIFT } from '@/store/actionTypes';
+import { HANGAR_NOTICE_SS_KEY, MODE_LS_KEY, SHIFT_LS_KEY } from '@/constants';
+import { SET_MODE, SET_SHIFT } from '@/store/actionTypes';
+import { pageReload } from '@/utils';
 
-import { hydrateShift, setShift } from './actions';
+import {
+  dropHangarMode,
+  hydrateMode,
+  hydrateShift,
+  setMode,
+  setShift,
+} from './actions';
 
 describe('preferences actions', () => {
+  describe('setMode', () => {
+    it('stores and dispatches the mode', () => {
+      const dispatch = vi.fn();
+
+      setMode({ dispatch, mode: 'hangar' });
+
+      expect(localStorage.getItem(MODE_LS_KEY)).toBe('"hangar"');
+      expect(dispatch).toHaveBeenCalledWith({
+        type: SET_MODE,
+        payload: { preferences: { mode: 'hangar' } },
+      });
+    });
+  });
+
+  describe('dropHangarMode', () => {
+    it('stores and dispatches wiki, stores the reason, then reloads', () => {
+      const reload = vi.spyOn(pageReload, 'reload').mockImplementation(() => {});
+      const dispatch = vi.fn();
+
+      dropHangarMode({ dispatch, reason: 'context-lost' });
+
+      expect(localStorage.getItem(MODE_LS_KEY)).toBe('"wiki"');
+      expect(sessionStorage.getItem(HANGAR_NOTICE_SS_KEY)).toBe('"context-lost"');
+      expect(dispatch).toHaveBeenCalledWith({
+        type: SET_MODE,
+        payload: { preferences: { mode: 'wiki' } },
+      });
+      expect(reload).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('hydrateMode', () => {
+    it('dispatches the mode it is given, without touching storage', () => {
+      const getItem = vi.spyOn(Storage.prototype, 'getItem');
+      const setItem = vi.spyOn(Storage.prototype, 'setItem');
+      const dispatch = vi.fn();
+
+      hydrateMode({ dispatch, mode: 'hangar' });
+
+      expect(getItem).not.toHaveBeenCalled();
+      expect(setItem).not.toHaveBeenCalled();
+      expect(dispatch).toHaveBeenCalledWith({
+        type: SET_MODE,
+        payload: { preferences: { mode: 'hangar' } },
+      });
+    });
+  });
+
   describe('setShift', () => {
     it('applies, stores and dispatches the shift', () => {
       const dispatch = vi.fn();

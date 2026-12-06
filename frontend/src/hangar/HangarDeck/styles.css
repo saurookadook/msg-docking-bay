@@ -1,0 +1,38 @@
+/* NOTE: the deck runs the full width of the app shell, past `main`'s cap. `cqi` measures
+the shell (a query container in App.css), which leaves out the page's scrollbar, so the
+deck never adds a horizontal one as `100vw` would. */
+#hangar-deck {
+    inline-size: 100cqi;
+    margin-block: 0;
+    margin-inline: calc(50% - 50cqi);
+
+    & .hangar-deck-scene {
+        block-size: min(80vh, 48rem);
+    }
+
+    /* NOTE: the cage list stays hidden until focus enters it, so keyboard users never
+    land on a link they cannot see. */
+    & .hangar-deck-cages:focus-within {
+        background: var(--color-surface-raised);
+        block-size: auto;
+        border-block-start: 1px solid var(--color-border-strong);
+        clip-path: none;
+        inline-size: auto;
+        overflow: visible;
+        padding: var(--space-3) var(--space-4);
+        position: static;
+        white-space: normal;
+    }
+
+    & .hangar-deck-cages ol {
+        display: grid;
+        gap: var(--space-2) var(--space-4);
+        grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+        margin: 0;
+        padding-inline-start: var(--space-4);
+    }
+
+    & .hangar-deck-cages li > * + * {
+        margin-inline-start: var(--space-2);
+    }
+}
