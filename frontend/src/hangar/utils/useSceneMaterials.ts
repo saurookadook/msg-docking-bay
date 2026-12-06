@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { type Color, MeshBasicMaterial, MeshStandardMaterial } from 'three';
+import { MeshBasicMaterial, MeshStandardMaterial, type Color } from 'three';
 
 import type { CageLampStatus, DeckPalette } from '@/hangar/types';
 

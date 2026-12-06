@@ -2,6 +2,8 @@ import { useStore } from '@react-three/fiber';
 import ReactThreeTestRenderer from '@react-three/test-renderer';
 import { act } from 'react';
 import {
+  Matrix4,
+  Vector3,
   type HemisphereLight,
   type InstancedMesh,
   type Mesh,
@@ -9,8 +11,6 @@ import {
   type Object3D,
   type PointLight,
   type Scene,
-  Matrix4,
-  Vector3,
 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 

@@ -3,9 +3,9 @@ import type { Material } from 'three';
 
 import {
   CAGE_FRAME_GEOMETRY,
+  useInstanceTransforms,
   type CageSlot,
   type InstanceTransform,
-  useInstanceTransforms,
 } from '@/hangar/utils';
 
 export type CagesProps = {

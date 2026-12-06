@@ -1,8 +1,8 @@
 import ReactThreeTestRenderer from '@react-three/test-renderer';
-import { type InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
+import { Matrix4, Quaternion, Vector3, type InstancedMesh } from 'three';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type InstanceTransform, useInstanceTransforms } from './useInstanceTransforms';
+import { useInstanceTransforms, type InstanceTransform } from './useInstanceTransforms';
 
 const transforms: InstanceTransform[] = [
   { position: [1, 2, 3] },

@@ -3,13 +3,13 @@ import type { Material } from 'three';
 
 import {
   CAGE_SIZE_M,
-  type DeckExtents,
-  type InstanceTransform,
   metres,
   toSceneUnits,
   UNIT_BOX_GEOMETRY,
   useInstanceTransforms,
   WALL_HEIGHT_M,
+  type DeckExtents,
+  type InstanceTransform,
 } from '@/hangar/utils';
 
 const FLOOR_THICKNESS = toSceneUnits(metres(1));

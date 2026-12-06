@@ -1,4 +1,4 @@
-import { type MockInstance, vi } from 'vitest';
+import { vi, type MockInstance } from 'vitest';
 
 /** @description A stubbed `MediaQueryList` whose `matches` a test can flip. */
 export type MediaQueryListStub = {

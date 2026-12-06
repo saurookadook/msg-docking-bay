@@ -1,7 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import type { Metres, SceneUnits } from '@/hangar/types';
-
 import { REFERENCE_HEIGHT_M } from '@/utils';
 
 import {

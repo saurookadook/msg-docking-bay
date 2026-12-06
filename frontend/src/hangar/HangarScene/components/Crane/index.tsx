@@ -2,10 +2,10 @@ import type { Material } from 'three';
 
 import {
   CRANE_RAIL_HEIGHT_M,
-  type DeckExtents,
   metres,
   toSceneUnits,
   UNIT_BOX_GEOMETRY,
+  type DeckExtents,
 } from '@/hangar/utils';
 
 const RAIL = toSceneUnits(metres(1.2));

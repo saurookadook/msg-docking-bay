@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DeckPalette } from '@/hangar/types';
 
 import { readDeckPalette } from './useDeckPalette';
-import { type SceneMaterials, useSceneMaterials } from './useSceneMaterials';
+import { useSceneMaterials, type SceneMaterials } from './useSceneMaterials';
 
 const allMaterials = ({ lamps, ...surfaces }: SceneMaterials): Material[] => [
   ...Object.values(surfaces),

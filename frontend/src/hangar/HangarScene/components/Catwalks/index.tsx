@@ -4,12 +4,12 @@ import type { Material } from 'three';
 import {
   CAGE_SIZE_M,
   CATWALK_HEIGHT_M,
-  type DeckExtents,
-  type InstanceTransform,
   metres,
   toSceneUnits,
   UNIT_BOX_GEOMETRY,
   useInstanceTransforms,
+  type DeckExtents,
+  type InstanceTransform,
 } from '@/hangar/utils';
 
 const WALKWAY_DEPTH_M = metres(2.4);

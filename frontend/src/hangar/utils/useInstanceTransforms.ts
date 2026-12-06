@@ -1,6 +1,6 @@
 import { useThree } from '@react-three/fiber';
 import { useLayoutEffect, useRef } from 'react';
-import { type InstancedMesh, Object3D, type Vector3Tuple } from 'three';
+import { Object3D, type InstancedMesh, type Vector3Tuple } from 'three';
 
 const UNIT_SCALE: Vector3Tuple = [1, 1, 1];
 

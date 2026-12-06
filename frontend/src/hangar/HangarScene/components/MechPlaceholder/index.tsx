@@ -1,7 +1,6 @@
 import type { Material, Vector3Tuple } from 'three';
 
 import type { Metres } from '@/hangar/types';
-
 import { toSceneUnits, UNIT_BOX_GEOMETRY } from '@/hangar/utils';
 
 export type MechPlaceholderProps = {
