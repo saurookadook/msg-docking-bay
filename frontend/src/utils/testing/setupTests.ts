@@ -10,9 +10,12 @@ import { stubWebGL2 } from './browserStubs';
 // Expected request failures log at `error`; set LOG_LEVEL=DEBUG to see them.
 sharedLog.setLevel(process.env.LOG_LEVEL === undefined ? 'SILENT' : 'DEBUG', false);
 
-// NOTE: jsdom has no WebGL, and logs "Not implemented" each time `Root`'s hangar gate
+// NOTE: jsdom has no WebGL, and logs "Not implemented" each time the hangar gate
 // probes for it. Every test starts without WebGL2; one that needs it calls
-// `stubWebGL2(true)`.
+// `stubWebGL2(true)`. The stub also goes on here, before any test file is imported:
+// `App` builds its browser router on import, and that runs the root loader's probe.
+stubWebGL2(false);
+
 beforeEach(() => {
   stubWebGL2(false);
 });
