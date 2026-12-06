@@ -10,7 +10,7 @@ export type Mode = (typeof MODES)[number];
 
 /**
  * @description Why the hangar is shut (`HANGAR_GATE_MESSAGES`): the browser has no
- * WebGL2, or the visitor prefers reduced motion.
+ * WebGL2, the visitor prefers reduced motion, or the scene's WebGL context was lost.
  */
 export type HangarGateReason = keyof typeof HANGAR_GATE_MESSAGES;
 

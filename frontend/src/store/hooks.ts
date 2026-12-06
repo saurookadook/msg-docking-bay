@@ -1,21 +1,30 @@
 import {
   use,
+  useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
-import { useSearchParams } from 'react-router';
+import { useMatch, useSearchParams } from 'react-router';
 
 import type { FilterBarChip } from '@/components';
-import type { HangarGateReason, Nullable } from '@/types';
+import { MODE_SEARCH_PARAM } from '@/constants';
+import type { HangarGateReason, Mode, Nullable } from '@/types';
 import {
+  clearHangarNotice,
+  isMode,
   isWebGL2Supported,
   listSearch,
+  pageReload,
   prefersReducedMotion,
+  readStoredMode,
   runWithConcurrency,
   sharedLog,
+  storeMode,
+  readHangarNotice,
   subscribeToReducedMotion,
 } from '@/utils';
 
@@ -30,6 +39,7 @@ import {
 import { AppStoreContext, type AppStoreContextValue } from './context';
 import { fetchContinuities } from './continuities/actions';
 import type { ContinuitiesStateSlice } from './continuities/reducer.types';
+import { dropHangarMode, hydrateMode, setMode } from './preferences/actions';
 import type { AppState } from './reducer';
 import type { AppDispatch, BaseAction } from './types';
 import { fetchWork } from './works/actions';
@@ -333,4 +343,114 @@ export function useHangarGate(): { isOpen: boolean; reason?: HangarGateReason } 
   if (!hasWebGL2) return { isOpen: false, reason: 'no-webgl2' };
   if (isReducedMotion) return { isOpen: false, reason: 'reduced-motion' };
   return { isOpen: true };
+}
+
+/**
+ * @description The one route with a hangar view in F7. In hangar mode, every other route
+ * shows its wiki page under the bay notice.
+ */
+const HANGAR_VIEW_PATH = '/';
+
+export type HangarMode = {
+  /** @description The mode the deck shows. `hangar` only while the gate is open. */
+  mode: Mode;
+  /** @description Hangar mode, on a route with no hangar view: its wiki page shows. */
+  isHangarViewOffline: boolean;
+  /** @description Why hangar was refused or dropped, for the Toast; `null` when closed. */
+  notice: Nullable<HangarGateReason>;
+  /** @description Closes the notice. Stable, so it can be the Toast's `onDismiss`. */
+  dismissNotice: () => void;
+  /**
+   * @description Asks for `mode`, from the toggle; never the current mode. An allowed
+   * change is stored and the page
+   * reloads into it; hangar with the gate shut is refused: nothing is stored, and
+   * `notice` says why.
+   */
+  requestMode: (mode: Mode) => void;
+};
+
+/**
+ * @description Runs the deck's mode: the stored preference, `?view`, the toggle and the
+ * hangar gate (hangar-mode-scene.md Decisions 3 and 4). Call it once, from `Root`.
+ * - **Landing:** the mode comes from a valid `?view` (stored, then the param is removed)
+ * or from storage (`hydrateMode`). Hangar with the gate shut is refused: wiki is stored
+ * and `notice` says why. Otherwise the reason a drop stored before reloading becomes
+ * the notice, and is cleared.
+ * - **Mid-visit:** if the gate shuts in hangar mode, the deck drops to wiki and reloads
+ * (`dropHangarMode`), so the scene's GPU memory goes with it; the reloaded page shows
+ * the reason.
+ * @note The gate is checked before the store is given `hangar`, so the store's mode is
+ * `hangar` only while the gate is open, and `Home` reads it from the store.
+ * @note The landing is worked out on first render, and applied in a layout effect, so
+ * the first paint already shows the stored mode rather than a flash of the wiki view.
+ */
+export function useHangarMode(): HangarMode {
+  const { appDispatch, appState } = useAppStore();
+  const { mode } = appState.preferences;
+  // NOTE: the gate's reason is set exactly when it is shut.
+  const { reason: shutReason } = useHangarGate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const hasHangarView = useMatch(HANGAR_VIEW_PATH) != null;
+  const [landing] = useState(() => {
+    const viewParam = searchParams.get(MODE_SEARCH_PARAM);
+    const viewMode = isMode(viewParam) ? viewParam : undefined;
+    const isRefused = (viewMode ?? readStoredMode()) === 'hangar' && shutReason != null;
+    // NOTE: `modeToStore` is `undefined` when landing hydrates the stored mode.
+    return {
+      modeToStore: isRefused ? 'wiki' : viewMode,
+      notice: isRefused ? shutReason : readHangarNotice(),
+      hasViewParam: viewMode !== undefined,
+    };
+  });
+  const [notice, setNotice] = useState(landing.notice);
+
+  const applyLanding = useEffectEvent(() => {
+    clearHangarNotice();
+    if (landing.modeToStore === undefined) {
+      hydrateMode({ dispatch: appDispatch });
+    } else {
+      setMode({ dispatch: appDispatch, mode: landing.modeToStore });
+    }
+    if (landing.hasViewParam) {
+      setSearchParams(
+        (previous) => {
+          const nextSearchParams = new URLSearchParams(previous);
+          nextSearchParams.delete(MODE_SEARCH_PARAM);
+          return nextSearchParams;
+        },
+        { replace: true },
+      );
+    }
+  });
+
+  useLayoutEffect(() => {
+    applyLanding();
+  }, []);
+
+  useEffect(() => {
+    if (mode === 'hangar' && shutReason != null) {
+      dropHangarMode({ dispatch: appDispatch, reason: shutReason });
+    }
+  }, [appDispatch, mode, shutReason]);
+
+  const dismissNotice = useCallback(() => setNotice(null), []);
+
+  // NOTE: the toggle reports only a pick of the unchecked view, so `nextMode` is never
+  // the current mode.
+  function requestMode(nextMode: Mode) {
+    if (nextMode === 'hangar' && shutReason != null) {
+      setNotice(shutReason);
+      return;
+    }
+    storeMode(nextMode);
+    pageReload.reload();
+  }
+
+  return {
+    dismissNotice,
+    isHangarViewOffline: mode === 'hangar' && !hasHangarView,
+    mode,
+    notice,
+    requestMode,
+  };
 }

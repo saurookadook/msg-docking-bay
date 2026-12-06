@@ -11,6 +11,7 @@ export * from './DossierStrip';
 export * from './EntityLink';
 export * from './FilterBar';
 export * from './HazardStripe';
+export * from './ModeToggle';
 export * from './Pagination';
 export * from './PendingPanel';
 export * from './Readout';

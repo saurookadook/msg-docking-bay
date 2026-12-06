@@ -1,42 +1,44 @@
-import { Link } from 'react-router';
+import { lazy, Suspense, useCallback } from 'react';
 
-import { DeckPanel, Readout, StencilHeading } from '@/components';
-import { ENTITY_KINDS } from '@/constants';
-import type { EntityKind } from '@/types';
-import { entityPath } from '@/utils';
+import { StatusLamp } from '@/components';
+import { dropHangarMode, useAppStore } from '@/store';
 
-import './styles.css';
+import { WikiHome } from './components';
 
-// NOTE: `Object.keys` types its result as string[]; these are ENTITY_KINDS' own keys.
-const BAY_KINDS = Object.keys(ENTITY_KINDS) as EntityKind[];
+// NOTE: the one value import from `@/hangar` (REACT-1), so three.js stays in its own chunk.
+const HangarDeck = lazy(() =>
+  import('@/hangar').then((hangar) => ({ default: hangar.HangarDeck })),
+);
 
+/**
+ * @description The home page: the welcome panel and bay directory in wiki mode, or the
+ * hangar deck, loaded on demand, in hangar mode.
+ * @note The store holds `hangar` only while the hangar gate is open (`useHangarMode`).
+ * If the deck loses its WebGL context, the page drops to wiki mode and reloads.
+ */
 export function Home() {
-  const commissionedKinds = BAY_KINDS.filter(
-    (kind) => ENTITY_KINDS[kind].isCommissioned,
-  );
+  const { appDispatch, appState } = useAppStore();
+
+  const handleContextLost = useCallback(() => {
+    dropHangarMode({ dispatch: appDispatch, reason: 'context-lost' });
+  }, [appDispatch]);
+
+  if (appState.preferences.mode === 'wiki') return <WikiHome />;
 
   return (
-    <section aria-labelledby="home-title" id="home">
-      <StencilHeading eyebrow="MS DECK 01" id="home-title" level={2}>
-        Welcome aboard
-      </StencilHeading>
-      <DeckPanel>
-        <Readout isTypingOn>MS DECK 01 · STANDING BY</Readout>
-        <p>Pick a bay to browse its roster.</p>
-        <nav aria-label="Bay directory">
-          <ul className="home-bay-directory">
-            {commissionedKinds.map((kind) => (
-              <li key={kind}>
-                <Link to={entityPath({ kind })}>{ENTITY_KINDS[kind].navLabel}</Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <p>
-          Check that the API is reachable on the{' '}
-          <Link to="/health-check">health check page</Link>.
-        </p>
-      </DeckPanel>
+    <section aria-labelledby="hangar-home-title" id="hangar-home">
+      <h2 className="visually-hidden" id="hangar-home-title">
+        Hangar deck
+      </h2>
+      <Suspense
+        fallback={
+          <p role="status">
+            <StatusLamp status="busy">Opening the hangar</StatusLamp>
+          </p>
+        }
+      >
+        <HangarDeck onContextLost={handleContextLost} />
+      </Suspense>
     </section>
   );
 }

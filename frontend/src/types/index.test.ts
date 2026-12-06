@@ -16,6 +16,8 @@ describe('AppParams', () => {
 
 describe('HangarGateReason', () => {
   it('names each reason the hangar gate can shut for', () => {
-    expectTypeOf<HangarGateReason>().toEqualTypeOf<'no-webgl2' | 'reduced-motion'>();
+    expectTypeOf<HangarGateReason>().toEqualTypeOf<
+      'context-lost' | 'no-webgl2' | 'reduced-motion'
+    >();
   });
 });

@@ -1,10 +1,12 @@
 import { SET_MODE, SET_SHIFT } from '@/store/actionTypes';
 import type { BaseAction } from '@/store/types';
-import type { Mode, Shift } from '@/types';
+import type { HangarGateReason, Mode, Shift } from '@/types';
 import {
   applyShift,
+  pageReload,
   readStoredMode,
   readStoredShift,
+  storeHangarNotice,
   storeMode,
   storeShift,
 } from '@/utils';
@@ -13,6 +15,20 @@ import {
 export function setMode({ dispatch, mode }: BaseAction & { mode: Mode }): void {
   storeMode(mode);
   return dispatch({ type: SET_MODE, payload: { preferences: { mode } } });
+}
+
+/**
+ * @description Drops a visitor out of the hangar mid-visit, because its gate shut or the
+ * scene lost its WebGL context: switches to wiki mode, stores `reason` for the reloaded
+ * page to show (`readHangarNotice`), then reloads, which releases the scene's GPU memory.
+ */
+export function dropHangarMode({
+  dispatch,
+  reason,
+}: BaseAction & { reason: HangarGateReason }): void {
+  setMode({ dispatch, mode: 'wiki' });
+  storeHangarNotice(reason);
+  pageReload.reload();
 }
 
 /**

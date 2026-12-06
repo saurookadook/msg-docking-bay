@@ -1,12 +1,21 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
-import { afterEach, vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 
 import { sharedLog } from '@/utils';
+
+import { stubWebGL2 } from './browserStubs';
 
 // NOTE: the test run is a process entry point, so it sets the log level once (LOG-2).
 // Expected request failures log at `error`; set LOG_LEVEL=DEBUG to see them.
 sharedLog.setLevel(process.env.LOG_LEVEL === undefined ? 'SILENT' : 'DEBUG', false);
+
+// NOTE: jsdom has no WebGL, and logs "Not implemented" each time `Root`'s hangar gate
+// probes for it. Every test starts without WebGL2; one that needs it calls
+// `stubWebGL2(true)`.
+beforeEach(() => {
+  stubWebGL2(false);
+});
 
 afterEach(() => {
   cleanup();
@@ -16,5 +25,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   // NOTE: the shift persists in storage and on <html>, which outlive each test (TEST-8).
   localStorage.clear();
+  // NOTE: the hangar notice survives a reload in sessionStorage (hangarNotice).
+  sessionStorage.clear();
   delete document.documentElement.dataset.shift;
 });

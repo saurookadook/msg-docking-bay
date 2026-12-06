@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import { Link, Outlet } from 'react-router';
 
-import { HazardStripe, ShiftToggle, StatusLamp } from '@/components';
-import { ENTITY_KINDS } from '@/constants';
-import { hydrateShift, useAppStore } from '@/store';
+import { HazardStripe, ModeToggle, ShiftToggle, StatusLamp, Toast } from '@/components';
+import { ENTITY_KINDS, HANGAR_GATE_MESSAGES } from '@/constants';
+import { hydrateShift, useAppStore, useHangarMode } from '@/store';
 import type { EntityKind } from '@/types';
 
 import { BaySign } from './components';
@@ -14,9 +14,13 @@ const BAY_KINDS = Object.keys(ENTITY_KINDS) as EntityKind[];
 /**
  * @description The app shell, dressed as the MS deck: a status bar, the bay signs, the
  * current route's page, and a footer with the fan-project disclaimer and source credits.
+ * @note It runs the deck's mode (`useHangarMode`): the view toggle, the notice over a
+ * page with no hangar view, and the Toast saying why hangar was refused or dropped.
  */
 export function Root() {
   const { appDispatch } = useAppStore();
+  const { dismissNotice, isHangarViewOffline, mode, notice, requestMode } =
+    useHangarMode();
 
   useEffect(() => {
     hydrateShift({ dispatch: appDispatch });
@@ -29,6 +33,7 @@ export function Root() {
           <Link to="/">MSG Docking Bay</Link>
         </h1>
         <StatusLamp status="online">Deck online</StatusLamp>
+        <ModeToggle mode={mode} onModeChange={requestMode} />
         <ShiftToggle />
       </header>
       <HazardStripe />
@@ -46,6 +51,13 @@ export function Root() {
         </ul>
       </nav>
       <main>
+        {isHangarViewOffline && (
+          <p role="status">
+            <StatusLamp status="offline">
+              Hangar view for this bay is offline — showing wiki view
+            </StatusLamp>
+          </p>
+        )}
         <Outlet />
       </main>
       <footer className="deck-footer">
@@ -64,6 +76,9 @@ export function Root() {
           <Link to="/health-check">Deck systems</Link>
         </p>
       </footer>
+      <Toast isOpen={notice != null} onDismiss={dismissNotice} tone="warning">
+        {notice != null && HANGAR_GATE_MESSAGES[notice]}
+      </Toast>
     </div>
   );
 }

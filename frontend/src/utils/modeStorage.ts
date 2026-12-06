@@ -5,8 +5,8 @@ import { safeParseJSON } from './safeParseJSON';
 
 const logger = sharedLog.getLogger('modeStorage');
 
-/** @description Narrows a stored value to a `Mode`. */
-function isMode(value: unknown): value is Mode {
+/** @description Narrows a stored value, or a search param, to a `Mode`. */
+export function isMode(value: unknown): value is Mode {
   return MODES.some((candidate) => candidate === value);
 }
 

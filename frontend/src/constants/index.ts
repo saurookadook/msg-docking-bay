@@ -60,11 +60,24 @@ export const MODE_LS_KEY = 'msgdb.mode';
 export const MODES = ['wiki', 'hangar'] as const;
 
 /**
+ * @description The search param that picks the mode on landing (`?view=hangar` or
+ * `?view=wiki`). The app stores the mode it asks for, then removes the param.
+ */
+export const MODE_SEARCH_PARAM = 'view';
+
+/**
+ * @description The `sessionStorage` key holding why the hangar was shut mid-visit, as a
+ * JSON string, so the page that reloads into wiki mode can show the reason.
+ */
+export const HANGAR_NOTICE_SS_KEY = 'msgdb.hangarNotice';
+
+/**
  * @description Why the hangar is shut, keyed by reason, with the sentence the Toast
- * shows a visitor who asked for it.
+ * shows a visitor who asked for it, or who was dropped back to wiki mode.
  * @note Its keys are the `HangarGateReason`s; adding one here adds a reason.
  */
 export const HANGAR_GATE_MESSAGES = {
+  'context-lost': 'Hangar lights offline — the browser lost the hangar view.',
   'no-webgl2': 'Hangar lights offline — this browser has no WebGL2.',
   'reduced-motion': 'Hangar lights offline — reduced motion is on.',
 } as const satisfies Record<string, string>;

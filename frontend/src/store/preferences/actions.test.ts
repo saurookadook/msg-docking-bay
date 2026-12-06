@@ -1,9 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { MODE_LS_KEY, SHIFT_LS_KEY } from '@/constants';
+import { HANGAR_NOTICE_SS_KEY, MODE_LS_KEY, SHIFT_LS_KEY } from '@/constants';
 import { SET_MODE, SET_SHIFT } from '@/store/actionTypes';
+import { pageReload } from '@/utils';
 
-import { hydrateMode, hydrateShift, setMode, setShift } from './actions';
+import {
+  dropHangarMode,
+  hydrateMode,
+  hydrateShift,
+  setMode,
+  setShift,
+} from './actions';
 
 describe('preferences actions', () => {
   describe('setMode', () => {
@@ -17,6 +24,23 @@ describe('preferences actions', () => {
         type: SET_MODE,
         payload: { preferences: { mode: 'hangar' } },
       });
+    });
+  });
+
+  describe('dropHangarMode', () => {
+    it('stores and dispatches wiki, stores the reason, then reloads', () => {
+      const reload = vi.spyOn(pageReload, 'reload').mockImplementation(() => {});
+      const dispatch = vi.fn();
+
+      dropHangarMode({ dispatch, reason: 'context-lost' });
+
+      expect(localStorage.getItem(MODE_LS_KEY)).toBe('"wiki"');
+      expect(sessionStorage.getItem(HANGAR_NOTICE_SS_KEY)).toBe('"context-lost"');
+      expect(dispatch).toHaveBeenCalledWith({
+        type: SET_MODE,
+        payload: { preferences: { mode: 'wiki' } },
+      });
+      expect(reload).toHaveBeenCalledOnce();
     });
   });
 
