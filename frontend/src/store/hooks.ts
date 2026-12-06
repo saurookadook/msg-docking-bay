@@ -4,7 +4,6 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
-  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
@@ -152,6 +151,25 @@ export function useCatalogDetail<Detail>({
 const CATALOG_DETAILS_LIMIT = 4;
 
 /**
+ * @description The detail requests `useCatalogDetails` has running, keyed by slug. It
+ * lives at module scope, beside the global store the details land in, so a queue
+ * started by a remount counts the requests an unmounted one left running. Each entry is
+ * removed as its request settles.
+ * @note Keyed by slug alone: one catalog (mobile suits) uses the queue today. A second
+ * catalog whose slugs could collide would need its own key space.
+ */
+const detailsInFlight = new Map<string, Promise<void>>();
+
+/**
+ * @description Forgets every detail request `useCatalogDetails` counts as in flight.
+ * @note For tests only (TEST-8): a request left pending when a test shuts its mock
+ * server down never settles, so without this it would hold a slot in every later test.
+ */
+export function resetDetailsInFlight(): void {
+  detailsInFlight.clear();
+}
+
+/**
  * @description Loads the details for every slug in `slugs`, `limit` requests at a time,
  * and returns their states keyed by slug. A slug whose detail is already stored (loaded,
  * loading or failed) is not fetched again, nor is a slug listed twice.
@@ -161,7 +179,8 @@ const CATALOG_DETAILS_LIMIT = 4;
  * @note The queue is keyed on the slugs' joined value, not the array, so a new array
  * with the same slugs keeps it running. Unmounting, or a new slug list, aborts it: no
  * new request starts, and those in flight finish into the store under their own slugs
- * (as `useCatalogDetail`), holding their slots in the new queue so the cap still holds.
+ * (as `useCatalogDetail`), holding their slots in the next queue (this mount's or a
+ * later one's) so the cap still holds.
  * Each queued slug is checked against the latest state just before its request starts,
  * so a new list never refetches a slug the old queue started.
  * `fetchDetail` must be stable (module-level), or every render restarts the queue.
@@ -182,22 +201,20 @@ export function useCatalogDetails<Detail>({
   // NOTE: slugs are URL-safe, so a space never occurs inside one.
   const slugKey = slugs.join(' ');
   const isStored = useEffectEvent((slug: string) => detailsBySlug[slug] !== undefined);
-  // NOTE: the requests this hook has running, kept across queues so a new one counts them.
-  const inFlightRef = useRef(new Map<string, Promise<void>>());
 
   useEffect(() => {
     const controller = new AbortController();
-    const inFlight = inFlightRef.current;
-    // NOTE: requests an aborted queue left running hold the first slots, so a new slug
-    // list never has more than `limit` in flight at once.
-    const heldSlots = [...inFlight.values()].map((request) => () => request);
+    // NOTE: requests an aborted queue left running (in this mount or an unmounted one)
+    // hold the first slots, so a new queue never has more than `limit` in flight at once.
+    const heldSlots = [...detailsInFlight.values()].map((request) => () => request);
     const queuedSlugs = new Set(slugKey === '' ? [] : slugKey.split(' '));
     const fetches = [...queuedSlugs].map((slug) => () => {
       if (isStored(slug)) return Promise.resolve();
-      const request = fetchDetail({ dispatch: appDispatch, slug }).finally(() =>
-        inFlight.delete(slug),
-      );
-      inFlight.set(slug, request);
+      const request = fetchDetail({ dispatch: appDispatch, slug }).finally(() => {
+        // NOTE: only this request's own entry, never a newer one for the same slug.
+        if (detailsInFlight.get(slug) === request) detailsInFlight.delete(slug);
+      });
+      detailsInFlight.set(slug, request);
       return request;
     });
     const tasks = [...heldSlots, ...fetches];

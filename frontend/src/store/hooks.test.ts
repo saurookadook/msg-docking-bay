@@ -1,4 +1,4 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, render, renderHook, waitFor } from '@testing-library/react';
 import type { Server } from 'miragejs';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +9,7 @@ import { safeFetch, sharedLog } from '@/utils';
 import { requestPathsFor, stubMatchMedia, stubWebGL2 } from '@/utils/testing';
 
 import { AppStoreProvider } from './AppStoreProvider';
+import type { DetailsBySlug } from './catalogList';
 import { useCatalogDetails, useHangarGate } from './hooks';
 import { fetchMobileSuit } from './mobile-suits/actions';
 import { initialAppState, type AppState } from './reducer';
@@ -204,6 +205,42 @@ describe('store hooks', () => {
         await flushPromises();
 
         expect(detailPaths()).toEqual(mockQueuedSlugs.slice(0, 4).map(detailPathFor));
+      });
+    });
+
+    describe('when the hook remounts mid-queue', () => {
+      it('counts the requests the old mount left running, so at most four run at once', async () => {
+        // --- ARRANGE
+        server = makeMirageServer({ environment: 'test' });
+        const { detailPaths, maxRunningCount } = spyOnDetailRequests();
+        let details: Partial<DetailsBySlug<unknown>> = {};
+        // NOTE: the store outlives the hook, as the app's provider outlives the deck.
+        function CatalogDetails() {
+          details = useCatalogDetails({
+            fetchDetail: fetchMobileSuit,
+            selectDetails: selectMobileSuitDetails,
+            slugs: mockQueuedSlugs,
+          });
+          return null;
+        }
+        const renderTree = (isMounted: boolean) =>
+          createElement(
+            AppStoreProvider,
+            null,
+            isMounted ? createElement(CatalogDetails) : null,
+          );
+        const { rerender } = render(renderTree(true));
+
+        // --- ACT
+        rerender(renderTree(false));
+        rerender(renderTree(true));
+
+        // --- ASSERT
+        await waitFor(() =>
+          expect(details['unknown-suit-b']?.requestInProgress).toBe(false),
+        );
+        expect(detailPaths()).toEqual(mockQueuedSlugs.map(detailPathFor));
+        expect(maxRunningCount()).toBe(4);
       });
     });
 

@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
 
+import { resetDetailsInFlight } from '@/store';
 import { sharedLog } from '@/utils';
 
 import { stubWebGL2 } from './browserStubs';
@@ -28,4 +29,7 @@ afterEach(() => {
   // NOTE: the hangar notice survives a reload in sessionStorage (hangarNotice).
   sessionStorage.clear();
   delete document.documentElement.dataset.shift;
+  // NOTE: the detail queue's in-flight requests live at module scope, so a request a
+  // test left pending would hold a slot in the next one.
+  resetDetailsInFlight();
 });
