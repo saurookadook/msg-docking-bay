@@ -37,13 +37,25 @@ async function renderSet(cages: HangarCage[]): Promise<Scene> {
   return renderer.scene.instance as Scene;
 }
 
-function getObject<T extends Object3D>(scene: Scene, name: string): T {
+function getObject<T extends Object3D>({
+  name,
+  scene,
+}: {
+  name: string;
+  scene: Scene;
+}): T {
   const object = scene.getObjectByName(name);
   if (object == null) throw new Error(`No object named '${name}'`);
   return object as T;
 }
 
-function findByNamePrefix(scene: Scene, prefix: string): Object3D[] {
+function findByNamePrefix({
+  prefix,
+  scene,
+}: {
+  prefix: string;
+  scene: Scene;
+}): Object3D[] {
   const found: Object3D[] = [];
   scene.traverse((object) => {
     if (object.name.startsWith(prefix)) found.push(object);
@@ -51,7 +63,13 @@ function findByNamePrefix(scene: Scene, prefix: string): Object3D[] {
   return found;
 }
 
-function instancePosition(mesh: InstancedMesh, index: number): Vector3 {
+function instancePosition({
+  index,
+  mesh,
+}: {
+  index: number;
+  mesh: InstancedMesh;
+}): Vector3 {
   const matrix = new Matrix4();
   mesh.getMatrixAt(index, matrix);
   return new Vector3().setFromMatrixPosition(matrix);
@@ -110,49 +128,58 @@ describe('HangarSet', () => {
   describe('with a full deck', () => {
     it('draws one cage frame per cage, at its slot', async () => {
       const scene = await renderSet(mockHangarCages);
-      const frames = getObject<InstancedMesh>(scene, 'cage-frames');
+      const frames = getObject<InstancedMesh>({ name: 'cage-frames', scene });
       const slots = cageSlots(mockHangarCages.length);
 
       expect(frames.count).toBe(24);
       expect(
-        instancePosition(frames, 7).distanceTo(new Vector3(...slots[7].position)),
+        instancePosition({ index: 7, mesh: frames }).distanceTo(
+          new Vector3(...slots[7].position),
+        ),
       ).toBeLessThan(1e-6);
     });
 
     it('lays a catwalk and a hazard stripe along each row', async () => {
       const scene = await renderSet(mockHangarCages);
 
-      expect(getObject<InstancedMesh>(scene, 'catwalks').count).toBe(4);
-      expect(getObject<InstancedMesh>(scene, 'hazard-strips').count).toBe(4);
-      expect(getObject<InstancedMesh>(scene, 'hazard-bars').count).toBeGreaterThan(4);
+      expect(getObject<InstancedMesh>({ name: 'catwalks', scene }).count).toBe(4);
+      expect(getObject<InstancedMesh>({ name: 'hazard-strips', scene }).count).toBe(4);
+      expect(
+        getObject<InstancedMesh>({ name: 'hazard-bars', scene }).count,
+      ).toBeGreaterThan(4);
     });
 
     it('builds the deck floor and its walls', async () => {
       const scene = await renderSet(mockHangarCages);
-      const floor = getObject<Mesh>(scene, 'deck-floor');
+      const floor = getObject<Mesh>({ name: 'deck-floor', scene });
       const { depth, width } = deckExtents(24);
 
       expect(floor.scale.x).toBeCloseTo(width);
       expect(floor.scale.z).toBeCloseTo(depth);
       for (const wall of ['deck-wall-back', 'deck-wall-left', 'deck-wall-right']) {
-        expect(getObject(scene, wall)).toBeDefined();
+        expect(getObject({ name: wall, scene })).toBeDefined();
       }
     });
 
     it('lights the deck with sodium lamps and a hemisphere fill', async () => {
       const scene = await renderSet(mockHangarCages);
       const palette = readDeckPalette();
-      const sodiumLights = findByNamePrefix(scene, 'sodium-light-') as PointLight[];
+      const sodiumLights = findByNamePrefix({
+        prefix: 'sodium-light-',
+        scene,
+      }) as PointLight[];
 
       expect(sodiumLights).toHaveLength(8);
       expect(sodiumLights[0].color.getHex()).toBe(palette.sodium.getHex());
-      expect(getObject<HemisphereLight>(scene, 'hemisphere-light').isLight).toBe(true);
-      expect(getObject(scene, 'ambient-light')).toBeDefined();
+      expect(
+        getObject<HemisphereLight>({ name: 'hemisphere-light', scene }).isLight,
+      ).toBe(true);
+      expect(getObject({ name: 'ambient-light', scene })).toBeDefined();
     });
 
     it('hangs the crane over the deck', async () => {
       const scene = await renderSet(mockHangarCages);
-      const crane = getObject(scene, 'crane');
+      const crane = getObject({ name: 'crane', scene });
 
       expect(crane.children.map(({ name }) => name)).toEqual([
         'crane-rail-left',
@@ -166,7 +193,7 @@ describe('HangarSet', () => {
     it('frames the deck with its camera', async () => {
       const scene = await renderSet(mockHangarCages);
 
-      expect(getObject(scene, 'deck-camera').position.z).toBeGreaterThan(
+      expect(getObject({ name: 'deck-camera', scene }).position.z).toBeGreaterThan(
         deckExtents(24).depth / 2,
       );
     });
@@ -175,8 +202,11 @@ describe('HangarSet', () => {
   describe('with a cage in each state', () => {
     it('stands a placeholder only in ready cages, scaled to the height', async () => {
       const scene = await renderSet(mockSmallHangarCages);
-      const placeholders = findByNamePrefix(scene, 'mech-placeholder-') as Mesh[];
-      const zaku = getObject<Mesh>(scene, 'mech-placeholder-ms-06-zaku-ii');
+      const placeholders = findByNamePrefix({
+        prefix: 'mech-placeholder-',
+        scene,
+      }) as Mesh[];
+      const zaku = getObject<Mesh>({ name: 'mech-placeholder-ms-06-zaku-ii', scene });
 
       expect(placeholders.map(({ name }) => name)).toEqual([
         'mech-placeholder-rx-78-2-gundam',
@@ -191,7 +221,7 @@ describe('HangarSet', () => {
     it('lights a lamp on each cage that is not ready, coloured by its status', async () => {
       const scene = await renderSet(mockSmallHangarCages);
       const palette = readDeckPalette();
-      const lamps = findByNamePrefix(scene, 'cage-lamp-') as Mesh[];
+      const lamps = findByNamePrefix({ prefix: 'cage-lamp-', scene }) as Mesh[];
       const lampState = (lamp: Mesh) => [
         lamp.name,
         lamp.userData.status,
@@ -214,8 +244,8 @@ describe('HangarSet', () => {
         <HangarSet cages={mockHangarCages} palette={readDeckPalette()} />,
       );
 
-      expect(getObject<InstancedMesh>(scene, 'cage-frames').count).toBe(24);
-      expect(getObject<InstancedMesh>(scene, 'catwalks').count).toBe(4);
+      expect(getObject<InstancedMesh>({ name: 'cage-frames', scene }).count).toBe(24);
+      expect(getObject<InstancedMesh>({ name: 'catwalks', scene }).count).toBe(4);
     });
   });
 });

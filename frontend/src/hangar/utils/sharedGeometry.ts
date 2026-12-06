@@ -17,11 +17,14 @@ export const LAMP_GEOMETRY = new SphereGeometry(toSceneUnits(metres(1.2)), 12, 8
 
 const BEAM_M = metres(0.8);
 
-/** @description A box of the given size, moved so its centre is at `x, y, z`. */
-function beam(
-  [width, height, depth]: [Metres, Metres, Metres],
-  [x, y, z]: [Metres, Metres, Metres],
-): BoxGeometry {
+/** @description A box of `size`, moved so its centre is `at`. */
+function beam({
+  at: [x, y, z],
+  size: [width, height, depth],
+}: {
+  at: [Metres, Metres, Metres];
+  size: [Metres, Metres, Metres];
+}): BoxGeometry {
   return new BoxGeometry(
     toSceneUnits(width),
     toSceneUnits(height),
@@ -41,15 +44,15 @@ function buildCageFrame(): ReturnType<typeof mergeGeometries> {
     [halfX, halfZ],
   ].map(([x, z]) => [metres(x), metres(z)] as const);
   const posts = corners.map(([x, z]) =>
-    beam([BEAM_M, height, BEAM_M], [x, metres(height / 2), z]),
+    beam({ size: [BEAM_M, height, BEAM_M], at: [x, metres(height / 2), z] }),
   );
   const crossBeams = [-halfZ, halfZ].map((z) =>
-    beam([width, BEAM_M, BEAM_M], [metres(0), topY, metres(z)]),
+    beam({ size: [width, BEAM_M, BEAM_M], at: [metres(0), topY, metres(z)] }),
   );
   // NOTE: the side rails at catwalk height stand in for the cage's fold-out gantries.
   const sideRails = [topY, CATWALK_HEIGHT_M].flatMap((y) =>
     [-halfX, halfX].map((x) =>
-      beam([BEAM_M, BEAM_M, depth], [metres(x), y, metres(0)]),
+      beam({ size: [BEAM_M, BEAM_M, depth], at: [metres(x), y, metres(0)] }),
     ),
   );
   return mergeGeometries([...posts, ...crossBeams, ...sideRails]);

@@ -60,10 +60,13 @@ export function mockDeckSuitHeight(place: number): number {
   return 12 + ((place * 7) % 29);
 }
 
-function deckSuitDetail(
-  card: MobileSuitCardEntity,
-  place: number,
-): MobileSuitDetailEntity {
+function deckSuitDetail({
+  card,
+  place,
+}: {
+  card: MobileSuitCardEntity;
+  place: number;
+}): MobileSuitDetailEntity {
   const noHeight = {
     ...mockRx782GundamBaseSheet,
     head_height_m: null,
@@ -86,7 +89,12 @@ export const mockDeckSuitDetails: Readonly<Record<string, MobileSuitDetailEntity
       .flatMap((card, index) =>
         MOCK_DECK_OFFLINE_SLUGS.includes(card.slug)
           ? []
-          : [[card.slug, deckSuitDetail(card, mockMobileSuits.length + index + 1)]],
+          : [
+              [
+                card.slug,
+                deckSuitDetail({ card, place: mockMobileSuits.length + index + 1 }),
+              ],
+            ],
       ),
   ),
 };
@@ -96,7 +104,9 @@ export const mockDeckSuitDetails: Readonly<Record<string, MobileSuitDetailEntity
  * `/mobile-suits/{slug}` answers from `mockDeckSuitDetails`, with a 500 for the offline
  * suits. Pass `detailTiming` to hold the detail responses back.
  */
-export function mockDeckRoutes({ detailTiming }: { detailTiming?: number } = {}) {
+export function mockDeckRoutes({ detailTiming }: { detailTiming?: number } = {}): (
+  server: Server,
+) => void {
   return (server: Server) => {
     server.get('/mobile-suits', (_schema, request) => paginate(mockDeckSuits, request));
     server.get(
