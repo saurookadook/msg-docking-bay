@@ -251,9 +251,11 @@ The user settled these after the plan was approved:
   `limit` option went). `runWithConcurrency` logs a task that rejects and rejects an invalid
   `limit`; both log sites normalize an unknown error first (LOG-12).
 - **Scene kit:** the canvas contents are a separate `HangarSet`, because the test renderer
-  cannot render `<Canvas>`. Tests that use it set `IS_REACT_ACT_ENVIRONMENT`, and
-  `@react-three/test-renderer`'s CJS build prints a `THREE_CJS_DEPRECATED` warning to stderr;
-  tests pass. `<Canvas>` in jsdom needs `stubResizeObserver()`. Shared materials are built per
+  cannot render `<Canvas>`. Tests that use it set `IS_REACT_ACT_ENVIRONMENT`. The
+  `@react-three` packages and five of drei's dependencies ship no `exports`, so tests loaded
+  their CJS builds, whose `require('three')` printed `THREE_CJS_DEPRECATED`. `vitest.config.ts`
+  aliases each to its ESM build and inlines `@react-three/*` so the aliases reach drei's
+  imports (turning the warning off was the alternative, declined). `<Canvas>` in jsdom needs `stubResizeObserver()`. Shared materials are built per
   palette and disposed in an effect cleanup (`listSceneMaterials`); shared geometry lives at
   module scope. Lengths are branded `Metres` and `SceneUnits` (`metres()`, `sceneUnits()`,
   `toSceneUnits()`), so a metre value cannot be passed where scene units are wanted; size
@@ -390,8 +392,9 @@ commits, so they resolve themselves.
 - `src/main.tsx:26-27` logs the start-up failure's unknown `error` without normalizing it
   (LOG-12), and `src/pages/HealthCheck/index.tsx:25-26` logs `reason` raw, with no
   `[location] :` prefix on the message (LOG-12, LOG-5). Both predate F7.
-- `@react-three/test-renderer`'s CJS build triggers three's `THREE_CJS_DEPRECATED` warning in
-  every scene test file; it goes when the renderer ships ESM or the tests load three's ESM.
+- The ESM aliases in `vitest.config.ts` go stale if a drei update brings another package
+  without `exports`: a new `THREE_CJS_DEPRECATED` line in a test run names it. Drop an alias
+  once its package adds `exports`.
 
 ### Verification as built
 
@@ -403,7 +406,7 @@ Run in `frontend/` at `8f362f4`:
   (652/657), functions 99.83% (619/620), lines 99.86% (1497/1499). Every new file is fully
   covered; the gaps are older code: `pages/HealthCheck/index.tsx:26`, `store/hooks.ts:48`
   (`useAppStore` outside its provider), and branches in `store/health/actions.ts:49` and
-  `utils/safeFetch.ts:69-82`. stderr carries 7 `THREE_CJS_DEPRECATED` warnings.
+  `utils/safeFetch.ts:69-82`. stderr carries no warnings.
 - `pnpm build`: no warnings under the 800 kB `chunkSizeWarningLimit`. `index` 430.56 kB
   (132.79 kB gzip), `hangar` 11.05 kB, `react-three` 190.49 kB, `three` 747.19 kB.
 - `pnpm build-storybook`: builds, with the ">500 kB" warning that predates F7 (Storybook's own
