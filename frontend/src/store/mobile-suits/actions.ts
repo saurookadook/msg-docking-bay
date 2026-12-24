@@ -14,7 +14,10 @@ import {
   SET_MOBILE_SUITS_ERROR,
 } from '@/store/actionTypes';
 import { fetchCatalogDetail, fetchCatalogList } from '@/store/catalogList';
+import type { AppState } from '@/store/reducer';
 import type { BaseAction } from '@/store/types';
+
+import type { MobileSuitsStateSlice } from './reducer.types';
 
 /** @description Marks the mobile suits list as loading for `query`. */
 export function requestMobileSuits({
@@ -134,4 +137,14 @@ export async function fetchMobileSuit({
     onRequest: () => requestMobileSuit({ dispatch, slug }),
     onSuccess: (detail) => setMobileSuit({ detail, dispatch, slug }),
   });
+}
+
+/**
+ * @description The stored mobile suit details, keyed by the slug each was asked for: the
+ * `selectDetails` that pairs with `fetchMobileSuit`.
+ */
+export function selectMobileSuitDetails(
+  appState: AppState,
+): MobileSuitsStateSlice['detailsBySlug'] {
+  return appState.mobileSuits.detailsBySlug;
 }

@@ -37,10 +37,20 @@ src/
   constants/      frontend constants
   types/          frontend-wide types
   __mocks__/      fixtures and mock-server handlers
+  <feature>/      a lazily loaded feature kit (see below)
+    index.ts      the only entry point: what the lazy import loads
+    SceneEditor/  components, laid out as in components/
+    utils/        the kit's own helpers
 ```
 
 A component used by one page lives in that page's `components/` folder. Move it to
 `src/components/` only when a second page needs it.
+
+A **feature folder** (`src/<feature>/`, kebab-case) holds a kit that is loaded with
+`React.lazy` because it brings heavy dependencies the rest of the app must not ship, such as
+a 3D or charting library. Its `index.ts` is the lazy boundary: code outside the folder imports
+from it only through the one `lazy()` call, or with `import type`, so the bundler keeps the
+kit in its own chunk. Inside, it follows the same layout rules as `src/`.
 
 **REACT-2 — Each component gets its own `PascalCase` folder** containing `index.tsx`,
 plus `styles.css`, `index.test.tsx`, and `index.stories.tsx` when needed. Every `components/` folder has an

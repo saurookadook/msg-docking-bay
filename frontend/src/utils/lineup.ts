@@ -1,5 +1,5 @@
 import type { MobileSuitSpecSheetEntity } from '@/api';
-import { BLUEPRINT_GRID } from '@/components';
+import { BLUEPRINT_GRID } from '@/constants';
 import type { Nullable } from '@/types';
 
 /** @description The human the lineup measures against, in metres. */

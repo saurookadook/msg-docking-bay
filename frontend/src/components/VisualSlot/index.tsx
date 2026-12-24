@@ -1,6 +1,6 @@
 import classNames from 'classnames';
 
-import { BLUEPRINT_GRID, BLUEPRINT_PATH } from './blueprint';
+import { BLUEPRINT_GRID, BLUEPRINT_PATH } from '@/constants';
 
 import './styles.css';
 

@@ -1,0 +1,69 @@
+/* NOTE: the region stays mounted, empty and sizeless while closed, so the message is
+announced when it fills. */
+.toast-region {
+    inset-block-end: var(--space-3);
+    inset-inline-end: var(--space-3);
+    position: fixed;
+    z-index: 10;
+
+    & .toast {
+        background: var(--color-surface-raised);
+        border: 1px solid var(--color-border-strong);
+        border-inline-start: 0.25rem solid var(--color-readout-alt);
+        inline-size: min(calc(100vw - var(--space-3) * 2), 24rem);
+
+        @media (prefers-reduced-motion: no-preference) {
+            animation: toast-slide-in 0.2s ease-out;
+        }
+    }
+
+    & .toast.warning {
+        border-inline-start-color: var(--color-danger);
+    }
+
+    & .toast-body {
+        align-items: start;
+        display: grid;
+        gap: var(--space-2);
+        grid-template-columns: 1fr auto;
+        padding: var(--space-3);
+    }
+
+    & .status-lamp {
+        grid-column: 1 / -1;
+    }
+
+    & .toast-message {
+        margin: 0;
+    }
+
+    & .toast-dismiss {
+        background: var(--color-surface-sunken);
+        border: 1px solid var(--color-border-strong);
+        color: var(--color-text);
+        cursor: pointer;
+        font-family: var(--font-family-display);
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        padding: var(--space-1) var(--space-2);
+        text-transform: uppercase;
+    }
+
+    & .toast-dismiss:hover {
+        background: var(--color-accent);
+        color: var(--color-accent-contrast);
+    }
+}
+
+@keyframes toast-slide-in {
+    from {
+        opacity: 0;
+        transform: translateY(1rem);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}

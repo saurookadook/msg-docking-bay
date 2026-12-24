@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router';
 
-import { Root } from '@/layouts';
+import { ROOT_ROUTE_ID } from '@/constants';
+import { Root, RootPending } from '@/layouts';
 import {
   CharacterDetails,
   CharacterList,
@@ -17,11 +18,17 @@ import {
   WorkList,
 } from '@/pages';
 
+import { resolveLanding, shouldRevalidateLanding } from './landing';
+
 /** @description Every route in the app. Tests build a memory router from it (REACT-24). */
 export const routerConfig: RouteObject[] = [
   {
+    id: ROOT_ROUTE_ID,
     path: '/',
     element: <Root />,
+    HydrateFallback: RootPending,
+    loader: resolveLanding,
+    shouldRevalidate: shouldRevalidateLanding,
     children: [
       { index: true, element: <Home /> },
       { path: 'health-check', element: <HealthCheck /> },

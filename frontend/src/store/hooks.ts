@@ -1,9 +1,27 @@
-import { use, useEffect } from 'react';
-import { useSearchParams } from 'react-router';
+import {
+  use,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import { useMatch, useRouteLoaderData, useSearchParams } from 'react-router';
 
 import type { FilterBarChip } from '@/components';
-import type { Nullable } from '@/types';
-import { listSearch } from '@/utils';
+import { ROOT_ROUTE_ID } from '@/constants';
+import type { HangarGateReason, Landing, Mode, Nullable } from '@/types';
+import {
+  hangarGateShutReason,
+  isReducedMotionPreferred,
+  isWebGL2Supported,
+  listSearch,
+  pageReload,
+  runWithConcurrency,
+  sharedLog,
+  storeMode,
+  subscribeToReducedMotion,
+} from '@/utils';
 
 import {
   createInitialListState,
@@ -16,9 +34,12 @@ import {
 import { AppStoreContext, type AppStoreContextValue } from './context';
 import { fetchContinuities } from './continuities/actions';
 import type { ContinuitiesStateSlice } from './continuities/reducer.types';
+import { dropHangarMode, hydrateMode } from './preferences/actions';
 import type { AppState } from './reducer';
 import type { AppDispatch, BaseAction } from './types';
 import { fetchWork } from './works/actions';
+
+const logger = sharedLog.getLogger('storeHooks');
 
 /** @description Reads and writes the app store (REACT-18). */
 export function useAppStore(): AppStoreContextValue {
@@ -120,6 +141,93 @@ export function useCatalogDetail<Detail>({
   }, [appDispatch, fetchDetail, shouldFetch, slug]);
 
   return detailState;
+}
+
+/** @description How many detail requests `useCatalogDetails` runs at once. */
+const CATALOG_DETAILS_LIMIT = 4;
+
+/**
+ * @description The detail requests `useCatalogDetails` has running, keyed by slug. It
+ * lives at module scope, beside the global store the details land in, so a queue
+ * started by a remount counts the requests an unmounted one left running. Each entry is
+ * removed as its request settles.
+ * @note Keyed by slug alone: one catalog (mobile suits) uses the queue today. A second
+ * catalog whose slugs could collide would need its own key space.
+ */
+const detailsInFlight = new Map<string, Promise<void>>();
+
+/**
+ * @description Forgets every detail request `useCatalogDetails` counts as in flight.
+ * @note For tests only (TEST-8): a request left pending when a test shuts its mock
+ * server down never settles, so without this it would hold a slot in every later test.
+ */
+export function resetDetailsInFlight(): void {
+  detailsInFlight.clear();
+}
+
+/**
+ * @description Loads the details for every slug in `slugs`, `CATALOG_DETAILS_LIMIT` (4)
+ * requests at a time, and returns their states keyed by slug. A slug whose detail is
+ * already stored (loaded, loading or failed) is not fetched again, nor is a slug listed
+ * twice.
+ * @returns each of `slugs` mapped to its state: `undefined` while it waits in the queue,
+ * then `requestInProgress` while loading, an `errorMessage` once failed, or a `detail`
+ * once loaded. Slugs not in `slugs` are left out.
+ * @note `slugs` are the entries' current URL slugs (the API's public key), not IDs.
+ * @note The queue is keyed on the slug list as JSON, not the array, so a new array
+ * with the same slugs in the same order keeps it running. Unmounting, or a new slug
+ * list, aborts it: no new request starts, and those in flight finish into the store
+ * under their own slugs (as `useCatalogDetail`), holding their slots in the next queue
+ * (this mount's or a later one's) so the cap still holds.
+ * Each queued slug is checked against the latest state just before its request starts,
+ * so a new list never refetches a slug the old queue started.
+ * `fetchDetail` must be stable (module-level), or every render restarts the queue.
+ */
+export function useCatalogDetails<Detail>({
+  fetchDetail,
+  selectDetails,
+  slugs,
+}: {
+  fetchDetail: (args: BaseAction & { slug: string }) => Promise<void>;
+  selectDetails: (appState: AppState) => DetailsBySlug<Detail>;
+  slugs: readonly string[];
+}): Partial<DetailsBySlug<Detail>> {
+  const { appDispatch, appState } = useAppStore();
+  const detailsBySlug = selectDetails(appState);
+  const slugsKey = JSON.stringify(slugs);
+  const isStored = useEffectEvent((slug: string) => detailsBySlug[slug] !== undefined);
+  // NOTE: the effect restarts on `slugsKey`, and reads the slugs of the render that
+  // changed it through this event.
+  const readQueuedSlugs = useEffectEvent(() => new Set(slugs));
+
+  useEffect(() => {
+    const controller = new AbortController();
+    // NOTE: requests an aborted queue left running (in this mount or an unmounted one)
+    // hold the first slots, so a new queue never has more than `CATALOG_DETAILS_LIMIT`
+    // in flight at once.
+    const heldSlots = [...detailsInFlight.values()].map((request) => () => request);
+    const fetches = [...readQueuedSlugs()].map((slug) => () => {
+      if (isStored(slug)) return Promise.resolve();
+      const request = fetchDetail({ dispatch: appDispatch, slug }).finally(() => {
+        // NOTE: only this request's own entry, never a newer one for the same slug.
+        if (detailsInFlight.get(slug) === request) detailsInFlight.delete(slug);
+      });
+      detailsInFlight.set(slug, request);
+      return request;
+    });
+    const tasks = [...heldSlots, ...fetches];
+    void runWithConcurrency({
+      limit: CATALOG_DETAILS_LIMIT,
+      signal: controller.signal,
+      tasks,
+    }).catch((error: unknown) => {
+      const err = error instanceof Error ? error : new Error(String(error));
+      logger.error('[useCatalogDetails] : The detail queue failed to run', err);
+    });
+    return () => controller.abort();
+  }, [appDispatch, fetchDetail, slugsKey]);
+
+  return Object.fromEntries(slugs.map((slug) => [slug, detailsBySlug[slug]]));
 }
 
 const SUB_LIST_KEYS = ['limit', 'offset'] as const;
@@ -233,4 +341,113 @@ export function useWorkFilterChips(): FilterBarChip[] {
     return workSlug;
   })();
   return [{ label: 'Work', param: 'work', valueLabel }];
+}
+
+/**
+ * @description Whether the hangar may run: only with WebGL2 and no reduced-motion
+ * preference (hangar-mode-scene.md Decision 4).
+ * @returns `isOpen: false` with the `reason` it is shut; a missing WebGL2 wins over
+ * reduced motion (`hangarGateShutReason`)
+ * @note WebGL2 is probed once per mount, on first render. Reduced motion follows the
+ * media query live, so turning it on mid-visit shuts the gate.
+ */
+export function useHangarGate(): { isOpen: boolean; reason?: HangarGateReason } {
+  const [hasWebGL2] = useState(isWebGL2Supported);
+  const isReducedMotion = useSyncExternalStore(
+    subscribeToReducedMotion,
+    isReducedMotionPreferred,
+  );
+
+  const reason = hangarGateShutReason({ hasWebGL2, isReducedMotion });
+  return reason == null ? { isOpen: true } : { isOpen: false, reason };
+}
+
+/**
+ * @description The mode the deck shows: the store's, once `hydrateMode` has loaded it,
+ * and the root loader's landing until then.
+ * @note The landing fallback covers the first render, before `useHangarMode`'s effect
+ * dispatches the mode, so a hangar landing never renders the wiki view for a frame.
+ * Outside the app's routes (a story with no root loader), it falls back to `wiki`.
+ */
+export function useMode(): Mode {
+  const { appState } = useAppStore();
+  const landing = useRouteLoaderData<Landing>(ROOT_ROUTE_ID);
+  return appState.preferences.mode ?? landing?.mode ?? 'wiki';
+}
+
+/**
+ * @description The one route with a hangar view in F7. In hangar mode, every other route
+ * shows its wiki page under the bay notice.
+ */
+const HANGAR_VIEW_PATH = '/';
+
+export type HangarMode = {
+  /** @description The mode the deck shows. `hangar` only while the gate is open. */
+  mode: Mode;
+  /** @description Hangar mode, on a route with no hangar view: its wiki page shows. */
+  isHangarViewOffline: boolean;
+  /** @description Why hangar was refused or dropped, for the Toast; `null` when closed. */
+  notice: Nullable<HangarGateReason>;
+  /** @description Closes the notice. Stable, so it can be the Toast's `onDismiss`. */
+  dismissNotice: () => void;
+  /**
+   * @description Asks for `mode`, from the toggle; never the current mode. An allowed
+   * change is stored and the page reloads into it; hangar with the gate shut is
+   * refused: nothing is stored, and `notice` says why.
+   */
+  requestMode: (mode: Mode) => void;
+};
+
+/**
+ * @description Runs the deck's mode once the root loader has resolved the landing
+ * (`resolveLanding`: `?view`, the stored mode and the gate; hangar-mode-scene.md
+ * Decisions 3 and 4). Call it once, from `Root`, with that loader's data.
+ * - **Landing:** the landing mode goes into the store after mount (`hydrateMode`), and
+ * the landing's notice, if any, opens the Toast.
+ * - **Toggle:** an allowed change is stored and the page reloads into it; hangar with
+ * the gate shut is refused, and the notice says why.
+ * - **Mid-visit:** if the gate shuts in hangar mode, the deck drops to wiki and reloads
+ * (`dropHangarMode`), so the scene's GPU memory goes with it; the reloaded page shows
+ * the reason.
+ * @note The loader refuses hangar with the gate shut before anything renders, so the
+ * mode is `hangar` only while the gate is open, and `Home` reads it with `useMode`.
+ */
+export function useHangarMode({ landing }: { landing: Landing }): HangarMode {
+  const { appDispatch } = useAppStore();
+  const mode = useMode();
+  // NOTE: the gate's reason is set exactly when it is shut.
+  const { reason: shutReason } = useHangarGate();
+  const hasHangarView = useMatch(HANGAR_VIEW_PATH) != null;
+  const [notice, setNotice] = useState(landing.notice);
+
+  useEffect(() => {
+    hydrateMode({ dispatch: appDispatch, mode: landing.mode });
+  }, [appDispatch, landing.mode]);
+
+  useEffect(() => {
+    if (mode === 'hangar' && shutReason != null) {
+      dropHangarMode({ dispatch: appDispatch, reason: shutReason });
+    }
+  }, [appDispatch, mode, shutReason]);
+
+  const dismissNotice = useCallback(() => setNotice(null), []);
+
+  // NOTE: the toggle reports only a pick of the unchecked view, so `nextMode` is never
+  // the current mode.
+  function requestMode(nextMode: Mode) {
+    if (nextMode === 'hangar' && shutReason != null) {
+      setNotice(shutReason);
+      return;
+    }
+    storeMode(nextMode);
+    pageReload.reload();
+  }
+
+  return {
+    dismissNotice,
+    isHangarViewOffline: mode === 'hangar' && !hasHangarView,
+    mode,
+    notice,
+    requestMode,
+  };
 }

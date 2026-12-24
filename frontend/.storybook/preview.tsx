@@ -1,6 +1,6 @@
 import type { Decorator, Preview } from '@storybook/react-vite';
 import { useState } from 'react';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { createMemoryRouter, RouterProvider, type LoaderFunction } from 'react-router';
 
 import { makeMirageServer, type MirageRouteOverrides } from '@/__mocks__/mirageServer';
 import { AppStoreProvider } from '@/store';
@@ -9,6 +9,11 @@ import '@/index.css';
 import '@/app/App.css';
 
 export type MirageParameters = {
+  /**
+   * @description The story route's loader, for a component that reads loader data
+   * (`Root` reads `resolveLanding`'s).
+   */
+  loader?: LoaderFunction;
   /** @description Route overrides for this story's Mirage server. */
   mirage?: MirageRouteOverrides;
   /**
@@ -20,19 +25,31 @@ export type MirageParameters = {
   route?: string;
 };
 
+/** @description What a story with a `loader` shows while it runs: nothing. */
+function StoryPending() {
+  return null;
+}
+
 function StoryRouter({
   initialEntry,
+  loader,
   path,
   Story,
 }: {
   initialEntry: string;
+  loader?: LoaderFunction;
   path: string;
   Story: React.ComponentType;
 }) {
   const [router] = useState(() =>
-    createMemoryRouter([{ path, element: <Story /> }], {
-      initialEntries: [initialEntry],
-    }),
+    createMemoryRouter(
+      [
+        loader === undefined
+          ? { path, element: <Story /> }
+          : { path, element: <Story />, HydrateFallback: StoryPending, loader },
+      ],
+      { initialEntries: [initialEntry] },
+    ),
   );
   return <RouterProvider router={router} />;
 }
@@ -41,6 +58,7 @@ const withAppProviders: Decorator = (Story, { parameters }) => (
   <AppStoreProvider>
     <StoryRouter
       initialEntry={(parameters as MirageParameters).route ?? '/'}
+      loader={(parameters as MirageParameters).loader}
       path={(parameters as MirageParameters).path ?? '*'}
       Story={Story}
     />

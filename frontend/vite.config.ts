@@ -20,6 +20,22 @@ function requireEnv(name: string): string {
   return value;
 }
 
+/**
+ * @description The 3D libraries only the lazy hangar kit (`src/hangar/`) loads: three.js,
+ * React Three Fiber and drei, and the helpers only they use. The build puts them in their
+ * own vendor chunk, apart from the kit's own code.
+ * @note The group does not pull in their dependencies (React stays in the main chunk), so
+ * every package here must be one the rest of the app never imports: if `src/` outside
+ * the kit imports one, the main chunk would load this whole chunk up front. Each helper
+ * is listed so the vendor chunk never imports from the kit's chunk and back.
+ */
+const THREE_MODULES = /[\\/]node_modules[\\/]three[\\/]/;
+const REACT_THREE_MODULES = new RegExp(
+  String.raw`[\\/]node_modules[\\/]` +
+    String.raw`(?:three-stdlib|@react-three[\\/][^\\/]+|its-fine|react-use-measure|suspend-react|zustand|@babel[\\/]runtime)` +
+    String.raw`[\\/]`,
+);
+
 export default defineConfig(({ command, mode }) => {
   const { FRONTEND_PORT, LOG_LEVEL, MOCK_API } = process.env;
   // Only the dev server sits behind the proxy; Vitest (mode `test`) and Storybook also
@@ -31,6 +47,29 @@ export default defineConfig(({ command, mode }) => {
     plugins: [react()],
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+    },
+    build: {
+      // NOTE: only the lazy three.js chunk (~750 kB minified) passes the default 500 kB,
+      // and three.js has no smaller entry to import. It loads only in hangar mode.
+      chunkSizeWarningLimit: 800,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                includeDependenciesRecursively: false,
+                name: 'three',
+                test: THREE_MODULES,
+              },
+              {
+                includeDependenciesRecursively: false,
+                name: 'react-three',
+                test: REACT_THREE_MODULES,
+              },
+            ],
+          },
+        },
+      },
     },
     server: {
       host: true,
